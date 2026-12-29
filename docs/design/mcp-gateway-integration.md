@@ -277,6 +277,7 @@ The connector does not supply a tool search executor of its own.
 
 Both JSON and streaming responses expose completed MCP execution as `mcp_tool_use` and `mcp_tool_result` blocks,
 with the original MCP tool name, server name, matching call ID, textual output, and `is_error` marker.
+A turn that needs more than 10 rounds stops with `stop_reason: "pause_turn"`; send it back to continue.
 Client-executed function tools retain their existing behavior. When a completed tool-call round
 (`tool_use` or the compatible `end_turn`) contains both kinds, the gateway returns
 `stop_reason: "tool_use"` with pending MCP calls and client function calls, without executing MCP.

@@ -31,6 +31,19 @@ impl Drop for Server {
 
 type Requests = Arc<Mutex<Vec<Value>>>;
 
+/// The next of `metadata.searches` sequential calls, until all are answered.
+fn scripted_search(request: &Value) -> Option<Value> {
+    let searches = request["metadata"]["searches"].as_u64()?;
+    let answered = request["messages"]
+        .as_array()?
+        .iter()
+        .filter(|message| message["content"][0]["type"] == "tool_result")
+        .count();
+    (u64::try_from(answered).ok()? < searches).then(
+        || json!({"type":"tool_use","id":format!("call-{answered}"),"name":"web_search","input":{"query":"next"}}),
+    )
+}
+
 async fn infer(State(requests): State<Requests>, headers: HeaderMap, Json(request): Json<Value>) -> Response {
     assert!(request.get("thread").is_none());
     assert!(
@@ -40,7 +53,9 @@ async fn infer(State(requests): State<Requests>, headers: HeaderMap, Json(reques
     );
     requests.lock().await.push(request.clone());
     let last_content = &request["messages"].as_array().unwrap().last().unwrap()["content"];
-    let content = if request["metadata"]["gateway_tool"] == true && last_content[0]["type"] != "tool_result" {
+    let content = if let Some(search) = scripted_search(&request) {
+        json!([search])
+    } else if request["metadata"]["gateway_tool"] == true && last_content[0]["type"] != "tool_result" {
         json!([{"type":"tool_use","id":"gateway-call","name":"web_search","input":{"query":"local proof"}}])
     } else if request["metadata"]["client_tool"] == true {
         json!([{"type":"tool_use","id":"client-call","name":"echo","input":{"text":"value"}}])
@@ -470,6 +485,82 @@ async fn fallback_responses_are_delivered_but_not_retained() {
         let response = send(&url, &continuation(&id, false)).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert_eq!(requests.lock().await.len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn a_thread_out_of_rounds_pauses_and_continues_from_its_checkpoint() {
+    let shown = json!({"type":"web_search_20250305","name":"web_search"});
+    let hidden = json!({"name":"web_search","input_schema":{"type":"object"}});
+    for (tool, stream) in [(&shown, false), (&shown, true), (&hidden, false), (&hidden, true)] {
+        let (url, requests, _upstream, _gateway) = setup().await;
+        let mut first = create(stream);
+        first["tools"] = json!([tool]);
+        first["metadata"] = json!({"searches":11});
+        let response = send(&url, &first).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.text().await.unwrap();
+        assert!(body.contains("pause_turn"), "{body}");
+        let id = if stream {
+            stream_id(&body)
+        } else {
+            serde_json::from_str::<Value>(&body).unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+
+        let mut next = continuation(&id, stream);
+        next["metadata"] = first["metadata"].clone();
+        assert_eq!(send(&url, &next).await.status(), StatusCode::BAD_REQUEST);
+        next["messages"] = json!([]);
+        let response = send(&url, &next).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response.text().await.unwrap().contains("remembered 雪"));
+
+        let requests = requests.lock().await;
+        assert_eq!(requests.len(), 12, "ten rounds, then one more search and the answer");
+        let restored = requests[10]["messages"].as_array().unwrap();
+        assert_eq!(restored.len(), 21, "the question and ten call/result pairs");
+        assert_eq!(restored[..19], requests[9]["messages"].as_array().unwrap()[..]);
+        assert_eq!(restored[20]["content"][0]["tool_use_id"], "call-9");
+    }
+}
+
+#[tokio::test]
+async fn a_thread_that_used_a_fallback_model_pauses_only_on_shown_calls() {
+    let shown = json!({"type":"web_search_20250305","name":"web_search"});
+    let hidden = json!({"name":"web_search","input_schema":{"type":"object"}});
+    for stream in [false, true] {
+        let (url, _requests, _upstream, _gateway) = setup().await;
+        let mut first = create(stream);
+        first["metadata"] = json!({"searches":11,"earlier_fallback":true});
+
+        first["tools"] = json!([hidden]);
+        let body = send(&url, &first).await.text().await.unwrap();
+        assert!(body.contains("exceeded 10 rounds"), "{body}");
+        assert!(!body.contains("pause_turn"), "{body}");
+
+        first["tools"] = json!([shown]);
+        let body = send(&url, &first).await.text().await.unwrap();
+        assert!(body.contains("pause_turn"), "{body}");
+        let id = if stream {
+            stream_id(&body)
+        } else {
+            serde_json::from_str::<Value>(&body).unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let mut next = continuation(&id, stream);
+        next["messages"] = json!([]);
+        let response = send(&url, &next).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::NOT_FOUND,
+            "{}",
+            response.text().await.unwrap()
+        );
     }
 }
 

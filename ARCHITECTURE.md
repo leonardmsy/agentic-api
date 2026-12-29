@@ -2009,6 +2009,13 @@ conversation. A failed search shows its documented code, with the executor's det
 logged; a fetch result also carries the content type, truncation flag, and refusal message
 the model read.
 
+Both loops run at most `MAX_GATEWAY_TOOL_ROUNDS` rounds. A turn that needs more ends with
+`MessagesRoundDecision::Pause`, through the same delivery as any other turn and with
+`stop_reason: pause_turn`. The replay above continues a stateless turn. A thread keeps a paused
+checkpoint that ends with the tool results. A turn that only ran hidden calls and
+has no checkpoint (stateless, or answered by a fallback model) fails with the `round_budget`
+category instead, because continuing would repeat the same rounds.
+
 `MessagesUsage` reads known counters from each round's `usage`. `MessagesUsageTotals` folds them across
 rounds, including hidden gateway rounds. The JSON message and final SSE `message_delta` report those
 saturating sums. A streamed round counts its `message_start.usage` overlaid by its

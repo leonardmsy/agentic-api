@@ -328,10 +328,10 @@ impl ExecutionSpan {
         }
     }
 
-    /// Terminal outcome from a Messages `stop_reason`: `max_tokens` is the
-    /// Messages form of an incomplete turn.
+    /// Terminal outcome from a Messages `stop_reason`: `max_tokens` and
+    /// `pause_turn` are the Messages forms of an incomplete turn.
     pub fn completed_with_stop_reason(&mut self, stop_reason: Option<&str>) {
-        if stop_reason == Some("max_tokens") {
+        if matches!(stop_reason, Some("max_tokens" | "pause_turn")) {
             self.incomplete();
         } else {
             self.completed();
@@ -521,10 +521,12 @@ mod tests {
         execution.completed_with_status("incomplete");
         assert_eq!(execution.execution, Some(ExecutionOutcome::Incomplete));
 
-        let mut execution =
-            ExecutionSpan::start(Api::Messages, Route::Executor, false, &ExecutorMetrics::from_global());
-        execution.completed_with_stop_reason(Some("max_tokens"));
-        assert_eq!(execution.execution, Some(ExecutionOutcome::Incomplete));
+        for stop_reason in ["max_tokens", "pause_turn"] {
+            let mut execution =
+                ExecutionSpan::start(Api::Messages, Route::Executor, false, &ExecutorMetrics::from_global());
+            execution.completed_with_stop_reason(Some(stop_reason));
+            assert_eq!(execution.execution, Some(ExecutionOutcome::Incomplete));
+        }
 
         let mut execution =
             ExecutionSpan::start(Api::Messages, Route::Executor, false, &ExecutorMetrics::from_global());

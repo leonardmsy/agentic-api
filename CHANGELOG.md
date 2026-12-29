@@ -64,6 +64,9 @@ All notable changes to Agentic API are documented here.
 
 ### Fixed
 
+- A Messages turn that needs more than 10 gateway tool rounds returns its content so far with
+  `stop_reason: "pause_turn"`, as Anthropic does, instead of an error that lost it. Send the content back to continue.
+  A turn whose gateway calls were all hidden still returns the error unless it has a thread checkpoint.
 - Responses report the sampling values the model server used (#434). An omitted `temperature` or `top_p` shows the
   served model's default, where it used to show `1.0`, and `presence_penalty`, `frequency_penalty` and `top_logprobs`
   show the values in effect, where they used to show `0`. JSON, SSE, WebSocket and stored responses agree, over HTTP
