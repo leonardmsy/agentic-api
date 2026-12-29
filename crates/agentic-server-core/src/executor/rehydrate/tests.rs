@@ -948,7 +948,7 @@ fn agent_tree(pending_call: Option<&str>) -> ResponseMetadata {
                     turn,
                 },
                 kind: ClientCallKind::Function,
-                async_execution: false,
+                output_optional: false,
             },
             resolved: false,
         })

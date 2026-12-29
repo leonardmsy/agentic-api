@@ -38,10 +38,12 @@ impl MultiAgentRun {
             pipeline,
         )
         .await?;
+        let command = match call.cut_off_error() {
+            Some(error) => Err(error.to_owned()),
+            None => command.map_err(|error| error.to_string()),
+        };
         let result = match command {
-            Err(error) => Some(CollaborationResult::Error {
-                error: error.to_string(),
-            }),
+            Err(error) => Some(CollaborationResult::Error { error }),
             Ok(_) if self.interrupted.contains(turn) => Some(CollaborationResult::Error {
                 error: "Agent was interrupted before executing this collaboration action.".into(),
             }),

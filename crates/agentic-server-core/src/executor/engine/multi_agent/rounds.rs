@@ -275,7 +275,7 @@ impl MultiAgentRun {
         }
         context.stored.rounds += 1;
         let client_calls = self.register_client_calls(turn, &payload.output)?;
-        let has_client_calls = client_calls.synchronous;
+        let has_client_calls = client_calls.output_required;
         let mut collaboration = false;
         let mut final_answer = String::new();
         let mut has_final_answer = false;
@@ -326,7 +326,7 @@ impl MultiAgentRun {
             .map_err(registry_error)?;
         } else if !collaboration
             && matches!(decision, RoundDecision::Done)
-            && (has_final_answer || client_calls.asynchronous)
+            && (has_final_answer || client_calls.output_optional)
         {
             // An async-only round is `Done` only at the async continuation cap or the last round. It
             // finishes the turn, with the calls pending, as it completes a single-agent response.
@@ -344,8 +344,8 @@ impl MultiAgentRun {
         Ok(())
     }
 
-    /// Registers this round's client calls for output routing. A synchronous call makes the agent
-    /// wait for client outputs; an async call does not.
+    /// Registers this round's client calls for output routing. The agent waits for the client
+    /// unless a call's output is optional.
     pub(super) fn register_client_calls(
         &mut self,
         turn: &AgentTurnKey,
@@ -357,19 +357,17 @@ impl MultiAgentRun {
             if !context.execution.requires_client_action(item) {
                 continue;
             }
-            let (call_id, kind, async_execution) = match item {
+            let (call_id, kind) = match item {
                 OutputItem::FunctionCall(call) if MultiAgentAction::from_tool_name(&call.name).is_none() => {
-                    (call.call_id.as_str(), ClientCallKind::Function, call.async_execution)
+                    (call.call_id.as_str(), ClientCallKind::Function)
                 }
-                OutputItem::ShellCall(call) => (call.call_id.as_str(), ClientCallKind::Shell, false),
-                OutputItem::CustomToolCall(call) => {
-                    (call.call_id.as_str(), ClientCallKind::Custom, call.async_execution)
-                }
+                OutputItem::ShellCall(call) => (call.call_id.as_str(), ClientCallKind::Shell),
+                OutputItem::CustomToolCall(call) => (call.call_id.as_str(), ClientCallKind::Custom),
                 OutputItem::ToolSearchCall(call) if call.status == ToolSearchStatus::Completed => {
                     let Some(call_id) = call.call_id.as_deref() else {
                         continue;
                     };
-                    (call_id, ClientCallKind::ToolSearch, false)
+                    (call_id, ClientCallKind::ToolSearch)
                 }
                 _ => continue,
             };
@@ -378,7 +376,7 @@ impl MultiAgentRun {
                 owner: ClientCallOwner {
                     agent_turn: turn.clone(),
                     kind,
-                    async_execution,
+                    output_optional: item.output_is_optional(),
                 },
             });
         }
@@ -386,12 +384,12 @@ impl MultiAgentRun {
             .register_calls(&self.registry, &registrations)
             .map_err(call_error)?;
         Ok(RegisteredClientCalls {
-            synchronous: registrations
+            output_required: registrations
                 .iter()
-                .any(|registration| !registration.owner.async_execution),
-            asynchronous: registrations
+                .any(|registration| !registration.owner.output_optional),
+            output_optional: registrations
                 .iter()
-                .any(|registration| registration.owner.async_execution),
+                .any(|registration| registration.owner.output_optional),
         })
     }
 
@@ -421,6 +419,6 @@ impl MultiAgentRun {
 /// The kinds of client calls one round registered.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct RegisteredClientCalls {
-    pub(super) synchronous: bool,
-    pub(super) asynchronous: bool,
+    pub(super) output_required: bool,
+    pub(super) output_optional: bool,
 }

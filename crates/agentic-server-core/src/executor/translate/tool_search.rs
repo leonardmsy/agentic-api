@@ -4,7 +4,7 @@ use crate::executor::accumulator::AccumulatedFunctionCall;
 use crate::executor::error::{ExecutorError, ExecutorResult};
 use crate::executor::gateway_accumulator::synthetic_event_at;
 use crate::tool::tool_search::{self, SearchOutputRules};
-use crate::types::event::ResponseStatus;
+use crate::types::event::{MessageStatus, ResponseStatus};
 use crate::types::io::OutputItem;
 use crate::types::tools::{ToolSearchExecution, ToolSearchStatus};
 use crate::utils::common::{serialize_to_string, serialize_to_value};
@@ -69,6 +69,7 @@ impl ToolTranslator for ToolSearchTranslator {
                     &public,
                 )?])
             }
+            ToolEvent::ArgumentsDone(_) if call.arguments_stop_early() => Ok(Vec::new()),
             ToolEvent::ArgumentsDone(_) => {
                 ensure_function_call_size(call.arguments())?;
                 tool_search::validate_public_arguments(call.arguments())?;
@@ -76,6 +77,12 @@ impl ToolTranslator for ToolSearchTranslator {
             }
             ToolEvent::Done(original) => {
                 ensure_function_call_size(call.arguments())?;
+                if call.item.status == MessageStatus::Incomplete {
+                    return tool_search::project_synthetic_call(call.item, ResponseStatus::Incomplete, false)?
+                        .iter()
+                        .map(|public| tool_search_frame(SSEEventType::OutputItemDone, call.output_index, public))
+                        .collect();
+                }
                 // The assembled snapshot is finalized, but an aborted provider call may still be unfinished.
                 let completed = matches!(&original.payload, EventPayload::OutputItemDone { item, .. }
                     if item.get("status").and_then(Value::as_str) == Some("completed"));

@@ -889,7 +889,7 @@ ResponsesInput::model_input()          ← final upstream-visibility filter
   rebuilding continuation input from persisted history. Already stored `InputItem`s
   pass through unchanged.
 
-A completed assistant message can have no content parts when generation stops immediately.
+A completed or incomplete assistant message can have no content parts when generation stops immediately.
 Both client-submitted and stored history retain its ID and empty content array.
 `ResponsesInput::normalized_model_input` converts that array to empty text so the model receives the assistant turn.
 
@@ -981,13 +981,15 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   matches no call is rejected with the `OpenAI` unknown-call error; a function/custom kind
   mismatch is an invalid request. Valid unresolved calls remain ordered by their original emission,
   and the first unresolved synchronous client-executed call produces the existing
-  missing-output error. An async call (`async: true` on the call item) may stay
-  unresolved; it ends neither the resolved prefix used by
+  missing-output error. An async call (`async: true` on the call item) and an `incomplete`
+  function, custom, shell or computer call, cut off by the token limit, may stay unresolved but still
+  accept an output (`InputItem::output_is_optional`); such a call ends neither the resolved prefix used by
   compaction nor the continuation. A compaction window (`model_items`) shows the model an async
-  call that was still open at its checkpoint. `types/io/input/window.rs` owns the async-record
+  call that was still open at its checkpoint, and a cut-off call only once its output arrives. A stored
+  cut-off client `tool_search_call` is left out of a continuation instead. `types/io/input/window.rs` owns the call-record
   retention rule used by request replacement, multi-agent compaction, and session histories.
   `executor/compaction/carry_over.rs` places the request's own retained records around its checkpoint.
-  The retained-window scanner keeps every async
+  The retained-window scanner keeps every such
   call and the last output that answers it, outside the model view, so a further output still
   finds its call while repeated outputs do not accumulate. Durable single-agent continuation separately trims
   stored row references at automatic compaction, so this scanner does not guarantee retention across later stored
@@ -996,7 +998,7 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   Standalone and explicit-trigger compaction replace the request's own items, so they store some of them again, as the
   request supplied them. Before the compaction item (the answered call and its output leave the
   window together) go outputs that answer calls made before the request, and the request's own
-  answered async calls with the last output for each; after it go the async calls the request
+  answered async calls and cut-off calls with the last output for each; after it go the async calls the request
   made that are still open. A call already stored keeps its place, so no item or `call_id`
   repeats. Multi-agent runs route outputs through the pending-call ledger, which knows only
   the calls the gateway emitted, so there a further output for an async call the client
@@ -1053,8 +1055,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   `multi_agent/pending_calls.rs` retains each client call's originating agent, turn and
   kind. It validates output batches before mutation, retains accepted outputs until
   transfer to canonical context, and keeps resolved IDs for duplicate detection.
-  An async call's owner record says so: its owner does not wait for it
-  (`awaiting_outputs` lists only synchronous calls), and repeated outputs for it are
+  The owner record of an async or cut-off call says that its output is optional: its owner does not wait for it
+  (`awaiting_outputs` lists only the other calls), and repeated outputs for it are
   queued and transferred in order. Acceptance by this table does not itself resume an
   agent or decide visibility for superseded turns. It complements the existing
   single-history rehydration validator; neither public error mapping nor
@@ -1104,8 +1106,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   rows to the latest compaction, so input-item listings begin there. Multi-agent continuation keeps public history
   and restores its separate tree; its coordinator currently compacts only before inference, without a final pass.
   All paths share `summarize_items`, which summarizes context and returns a typed `CompactedWindow`.
-  `compaction/carry_over.rs` selects and places the request's own async records kept through compaction;
-  tree replacement places async records before the checkpoint. MCP discovery is absorbed with the old window:
+  `compaction/carry_over.rs` selects and places the request's own call records kept through compaction;
+  tree replacement places call records before the checkpoint. MCP discovery is absorbed with the old window:
   it is absent from standalone compact output and must run again on continuation. The shared
   `ResponsesInput::mcp_list_tools` view in `types/io/input/window.rs` exposes only listings after the latest
   checkpoint, for tool-search preparation, discovery reuse, and registry lifecycle suppression. Loaded deferred

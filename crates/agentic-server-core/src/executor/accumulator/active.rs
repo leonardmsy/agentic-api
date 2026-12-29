@@ -70,7 +70,7 @@ impl FunctionCallState {
         if !self.arguments.is_empty() && self.item.arguments.is_empty() {
             self.item.arguments = self.arguments;
         }
-        self.item.status = MessageStatus::Completed;
+        self.item.status = self.item.status.ended();
         OutputItem::FunctionCall(self.item)
     }
 }
@@ -111,7 +111,7 @@ impl CustomToolCallState {
         if self.item.input.is_empty() {
             self.item.input = self.input;
         }
-        self.item.status = Some(MessageStatus::Completed);
+        self.item.status = Some(self.item.status.map_or(MessageStatus::Completed, MessageStatus::ended));
         OutputItem::CustomToolCall(self.item)
     }
 }

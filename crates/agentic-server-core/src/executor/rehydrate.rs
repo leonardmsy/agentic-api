@@ -299,8 +299,8 @@ fn from_conversation(
     Ok(())
 }
 
-/// Makes the continued `history` followed by this request's own items the turn's model input, once no synchronous call
-/// in them is left unanswered. A stored computer call without actions is left out, since it asks for nothing; one this
+/// Makes the continued `history` followed by this request's own items the turn's model input, once no call in them
+/// still needs an output. A stored computer call without actions is left out, since it asks for nothing; one this
 /// request sends is refused. `window` keeps what the turn continues: a session keeps the window after the latest
 /// compaction, which this request's items can move.
 fn set_model_input(
