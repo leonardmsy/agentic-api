@@ -247,7 +247,24 @@ fn messages_stream_body(
             }
         }
 
-        // Round budget exhausted.
+        if ctx.is_resumable() {
+            match complete_round(&mut ctx, &mut acc, Ok(MessagesRoundDecision::Pause)).await {
+                Ok((_, frames)) => {
+                    record_terminal_outcome(&acc, &mut execution, Some("pause_turn"));
+                    execution.delivered();
+                    for (out, text) in frames {
+                        clock.client_event(text);
+                        yield out;
+                    }
+                }
+                Err(error) => {
+                    execution.failed(&error);
+                    execution.delivered();
+                    yield executor_error_sse(&error);
+                }
+            }
+            return;
+        }
         execution.failed_with(FailureCategory::RoundBudget);
         execution.delivered();
         yield error_sse(&round_budget_message());
@@ -366,6 +383,9 @@ impl MessagesStreamAccumulator {
     }
 
     fn begin_round(&mut self) {
+        if self.round_started {
+            self.usage.commit();
+        }
         self.delivery.begin_round();
         self.tool_ids.clear();
         self.blocks.clear();
@@ -396,8 +416,6 @@ impl MessagesStreamAccumulator {
     /// `thinking`/`text`/`signature` and the gateway `tool_use` blocks (F3); the
     /// calls are the gateway `tool_use` blocks reconstructed for dispatch.
     fn take_round(&mut self) -> (Vec<Value>, Vec<MessagesToolCall>) {
-        // This round's terminal is suppressed; its usage joins the final one's.
-        self.usage.commit();
         let blocks = std::mem::take(&mut self.blocks);
         let mut assistant_content = Vec::with_capacity(blocks.len());
         let mut calls = Vec::new();

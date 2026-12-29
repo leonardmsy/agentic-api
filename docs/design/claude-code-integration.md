@@ -256,6 +256,11 @@ gateway does not accept as a tool stop — does not execute that call, and both 
 client declared these tools for the gateway to run, so surfacing one would name a tool the client never agreed
 to execute.
 
+A turn that uses all 10 rounds pauses instead of failing: both transports return the rounds so far with
+`stop_reason: "pause_turn"`, and the client sends that content back to continue. A turn whose gateway calls were all
+hidden, such as calls through an operator alias, still ends with an error, because the client would repeat the same
+rounds.
+
 Gateway-tool requests parse `tool_choice` as a typed union with a required non-empty name for `tool`. Malformed
 selectors return HTTP 400 before inference. Known variants preserve parallel-use settings and extension fields;
 requests without gateway tools retain the transparent proxy path and upstream validation.

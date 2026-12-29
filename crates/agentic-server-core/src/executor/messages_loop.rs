@@ -187,7 +187,8 @@ async fn run_messages_loop_traced(
             MessagesRoundDecision::ContinueGateway => {}
             MessagesRoundDecision::ReturnClient
             | MessagesRoundDecision::ReturnClientWithPendingMcp
-            | MessagesRoundDecision::Finish => {
+            | MessagesRoundDecision::Finish
+            | MessagesRoundDecision::Pause => {
                 return deliver(
                     message,
                     turn,
@@ -204,7 +205,6 @@ async fn run_messages_loop_traced(
         // assistant turn (thinking/text/tool_use, order preserved — F3) plus the
         // tool_results back for the next round. The client is shown the round
         // with its native calls and their results.
-        turn.usage.commit();
         let executed = execute_gateway_calls(
             gateway_calls,
             &mut ctx,
@@ -217,12 +217,25 @@ async fn run_messages_loop_traced(
         .await;
         let tool_results = turn.record_round(view.native, content, registry, &gateway_map, executed)?;
         ctx.append_round(content, tool_results);
+        if round + 1 == MAX_GATEWAY_TOOL_ROUNDS.get() && ctx.is_resumable() {
+            // The round is already in the shown turn and the conversation.
+            message["content"] = json!([]);
+            return deliver(
+                message,
+                turn,
+                registry,
+                &gateway_map,
+                MessagesRoundDecision::Pause,
+                response_headers,
+                &mut ctx,
+            )
+            .await;
+        }
+        turn.usage.commit();
     }
 
-    // Round budget exhausted — re-run once more is not attempted; return the
-    // last message. (Open Q1: a dedicated pause_turn signal could go here.)
-    // Reaching here means every round emitted a gateway tool_use; surface a
-    // minimal terminal so the client isn't left hanging.
+    // Every round ran only hidden gateway calls, so the client has nothing to
+    // continue from; surface a minimal terminal so it isn't left hanging.
     execution.failed_with(FailureCategory::RoundBudget);
     Ok(round_budget_error(turn.usage))
 }

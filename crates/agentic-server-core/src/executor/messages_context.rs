@@ -149,6 +149,8 @@ pub struct MessagesRequestContext {
     /// The native server tools the client declared, whose calls it is shown.
     native: NativeServerTools,
     pending_mcp: Vec<MessagesToolCall>,
+    /// Whether the client was shown an executed gateway call, so sending the turn back makes progress.
+    resumable: bool,
 }
 
 /// Only wire fields that change during inference are owned here; all other upstream
@@ -286,6 +288,7 @@ impl MessagesRequestContext {
             upstream_changed,
             budgets,
             pending_mcp: Vec::new(),
+            resumable: false,
         })
     }
 
@@ -384,6 +387,16 @@ impl MessagesRequestContext {
     /// against the request-wide `web_fetch` `max_uses` budget.
     pub(super) fn admit_fetches(&mut self, fetches: usize) -> bool {
         self.budgets.fetches.admit(fetches)
+    }
+
+    pub(super) fn mark_resumable(&mut self) {
+        self.resumable = true;
+    }
+
+    /// Whether a turn out of rounds can pause rather than fail. A turn whose
+    /// gateway calls were all hidden would only repeat them.
+    pub(super) fn is_resumable(&self) -> bool {
+        self.resumable
     }
 
     /// Whether `url` appeared earlier in the conversation where a web fetch

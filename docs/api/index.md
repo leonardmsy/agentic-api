@@ -1064,8 +1064,16 @@ remote tools and returns `mcp_tool_use` / `mcp_tool_result` blocks over JSON and
 See the [MCP connector example](../guides/messages-server-tools.md#mcp-connectors)
 for transport, credentials, and continuation requirements.
 
-If a JSON gateway tool loop ends with an upstream error or exhausts its round
-budget, the error body's `usage` contains the token counters observed so far,
+One request runs at most 10 rounds. When the tenth still calls a gateway tool,
+the turn pauses as Anthropic's does: the response is the content so far, every
+shown call with its result, and `stop_reason: "pause_turn"`. To continue, append
+that content unchanged as an `assistant` message and send the request again with
+the same `tools` and no new user message. A continued turn can pause again. If
+every gateway call of the turn was hidden, the client has nothing to continue
+from and the turn ends with an `api_error`.
+
+If a JSON gateway tool loop ends with an upstream error or that round-limit
+error, the error body's `usage` contains the token counters observed so far,
 including available usage from the failing round. Treat them as partial totals;
 counters absent from every round remain absent. A streamed round ending without
 `message_stop` returns an error and is recorded as failed in execution telemetry.

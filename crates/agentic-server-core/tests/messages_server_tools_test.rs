@@ -233,16 +233,22 @@ async fn registry(harness: &Harness, ctx: &MessagesRequestContext) -> ToolRegist
 /// Run one request; returns the content blocks the client assembles and the
 /// final usage, or the error the gateway refused it with.
 async fn run(harness: &Harness, request: Value) -> Result<(Value, Value), Box<ExecutorError>> {
+    let message = run_message(harness, request).await?;
+    assert_ne!(message["type"], "error", "{message}");
+    Ok((message["content"].clone(), message["usage"].clone()))
+}
+
+/// Run one request; returns the message the client assembles, or the error body.
+async fn run_message(harness: &Harness, request: Value) -> Result<Value, Box<ExecutorError>> {
     let stream = request["stream"] == true;
     let ctx = agentic_core::test_support::messages_context(request).map_err(Box::new)?;
     let registry = registry(harness, &ctx).await;
     let upstream = MessagesUpstream::new(&harness.url, None, reqwest::header::HeaderMap::new());
     if !stream {
-        let message = run_messages_loop(ctx, &registry, &harness.exec_ctx, &upstream)
+        return Ok(run_messages_loop(ctx, &registry, &harness.exec_ctx, &upstream)
             .await
             .map_err(Box::new)?
-            .body;
-        return Ok((message["content"].clone(), message["usage"].clone()));
+            .body);
     }
     let response = run_messages_stream(ctx, Arc::new(registry), Arc::new(harness.exec_ctx.clone()), upstream)
         .await
@@ -254,13 +260,19 @@ async fn run(harness: &Harness, request: Value) -> Result<(Value, Value), Box<Ex
         .filter_map(|line| line.strip_prefix("data: "))
         .map(|data| serde_json::from_str(data).unwrap())
         .collect();
-    assert!(!events.iter().any(|event| event["type"] == "error"), "{events:?}");
-    let usage = events
-        .iter()
-        .find(|event| event["type"] == "message_delta")
-        .map(|event| event["usage"].clone())
-        .unwrap();
-    Ok((assembled(&events), usage))
+    if let Some(error) = events.iter().find(|event| event["type"] == "error") {
+        return Ok(error.clone());
+    }
+    assert_eq!(events.last().unwrap()["type"], "message_stop");
+    let mut terminals = events.iter().filter(|event| event["type"] == "message_delta");
+    let terminal = terminals.next().unwrap();
+    assert!(terminals.next().is_none(), "one terminal: {events:?}");
+    Ok(json!({
+        "type": "message",
+        "content": assembled(&events),
+        "stop_reason": terminal["delta"]["stop_reason"],
+        "usage": terminal["usage"]
+    }))
 }
 
 /// The content a client assembles from the stream's events.
@@ -790,6 +802,177 @@ async fn alias_and_plain_function_calls_stay_hidden() {
             assert!(usage.get("server_tool_use").is_none(), "{usage}");
             assert_eq!(harness.searches(), ["rust"], "the gateway still ran it");
         }
+    }
+}
+
+const ROUND_LIMIT: usize = 10;
+
+fn search_rounds(ids: std::ops::Range<usize>, name: &str) -> Vec<Value> {
+    ids.map(|id| {
+        let call =
+            json!({"type": "tool_use", "id": format!("t{id}"), "name": name, "input": {"query": format!("q{id}")}});
+        assistant(&[text(&format!("Step {id}.")), call], "tool_use")
+    })
+    .collect()
+}
+
+/// A turn that runs out of rounds pauses with its work. Each returned pause
+/// continues from the rounds the upstream saw, with no search repeated.
+#[tokio::test]
+async fn a_turn_out_of_rounds_pauses_and_continues_where_it_stopped() {
+    for stream in [false, true] {
+        let harness = harness().await;
+        let tools = json!([native_search()]);
+        let mut messages = vec![json!({"role": "user", "content": "Follow the clues."})];
+        let mut live = json!(messages);
+
+        for pause in 0..2 {
+            let ids = pause * ROUND_LIMIT..(pause + 1) * ROUND_LIMIT;
+            harness.script(search_rounds(ids.clone(), "web_search"));
+
+            let paused = run_message(&harness, request(&json!(messages), &tools, stream))
+                .await
+                .unwrap();
+
+            assert_eq!(paused["stop_reason"], "pause_turn", "stream={stream}: {paused}");
+            let expected: Vec<String> = ids
+                .flat_map(|id| {
+                    [
+                        format!("text Step {id}."),
+                        format!("server_tool_use srvtoolu_gw_t{id}"),
+                        format!("web_search_tool_result srvtoolu_gw_t{id} 3 results"),
+                    ]
+                })
+                .collect();
+            assert_eq!(shape(&paused["content"]), expected);
+            assert_eq!(
+                paused["usage"],
+                json!({"input_tokens": 70, "output_tokens": 30, "server_tool_use": {"web_search_requests": 10}})
+            );
+            let requests = harness.upstream_requests();
+            assert_eq!(requests.len(), ROUND_LIMIT);
+            assert_eq!(
+                requests[0]["messages"], live,
+                "the rounds before the pause are restored"
+            );
+            live = requests[ROUND_LIMIT - 1]["messages"].clone();
+            messages.push(json!({"role": "assistant", "content": paused["content"]}));
+
+            harness.script(vec![assistant(&[text("Found it.")], "end_turn")]);
+            let finished = run_message(&harness, request(&json!(messages), &tools, stream))
+                .await
+                .unwrap();
+            assert_eq!(finished["stop_reason"], "end_turn");
+            assert_eq!(shape(&finished["content"]), ["text Found it."]);
+            let continued = harness.upstream_requests()[0]["messages"].clone();
+            let (earlier, last_round) = continued.as_array().unwrap().split_at(live.as_array().unwrap().len());
+            assert_eq!(json!(earlier), live);
+            assert_eq!(last_round.len(), 2);
+            assert_eq!(last_round[1]["role"], "user");
+            assert_eq!(
+                last_round[0]["content"][1]["id"], last_round[1]["content"][0]["tool_use_id"],
+                "the last call is answered, so the model continues from its result"
+            );
+            live = continued;
+        }
+        let expected: Vec<String> = (0..2 * ROUND_LIMIT).map(|id| format!("q{id}")).collect();
+        assert_eq!(harness.searches(), expected, "no search runs twice");
+    }
+}
+
+/// The model can still answer in the last round the gateway allows.
+#[tokio::test]
+async fn an_answer_in_the_last_round_ends_the_turn() {
+    for stream in [false, true] {
+        let harness = harness().await;
+        let mut rounds = search_rounds(0..ROUND_LIMIT - 1, "web_search");
+        rounds.push(assistant(&[text("Done.")], "end_turn"));
+        harness.script(rounds);
+
+        let message = run_message(
+            &harness,
+            request(
+                &json!([{"role": "user", "content": "Go."}]),
+                &json!([native_search()]),
+                stream,
+            ),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(message["stop_reason"], "end_turn", "stream={stream}");
+        assert_eq!(shape(&message["content"]).last().unwrap(), "text Done.");
+    }
+}
+
+/// Hidden calls leave the client nothing to send back: a pause would repeat
+/// the same rounds forever, so the turn still fails.
+#[tokio::test]
+async fn a_turn_of_hidden_calls_out_of_rounds_fails() {
+    for stream in [false, true] {
+        let mut harness = harness().await;
+        harness.exec_ctx.messages.gateway_tools = GatewayToolMap::from_env_str("WebSearch=web_search");
+        harness.script(search_rounds(0..ROUND_LIMIT, "WebSearch"));
+
+        let error = run_message(
+            &harness,
+            request(
+                &json!([{"role": "user", "content": "Go."}]),
+                &json!([{"name": "WebSearch", "input_schema": {"type": "object"}}]),
+                stream,
+            ),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(error["type"], "error", "stream={stream}");
+        assert_eq!(error["error"]["message"], "gateway tool loop exceeded 10 rounds");
+    }
+}
+
+/// One shown call is enough to continue from, whatever else the turn ran.
+#[tokio::test]
+async fn a_turn_of_shown_and_hidden_calls_out_of_rounds_pauses() {
+    for stream in [false, true] {
+        let mut harness = harness().await;
+        harness
+            .exec_ctx
+            .gateway_executors
+            .insert(GatewayExecutorRegistration::WebFetch(Arc::new(
+                WebFetchHandler::from_config(
+                    &WebFetchConfig::default().with_allow_private_networks(true),
+                    DEFAULT_MAX_CONCURRENT_GATEWAY_CALLS,
+                ),
+            )));
+        let page = format!("{}/page", harness.url);
+        let mut rounds = vec![assistant(
+            &[json!({"type": "tool_use", "id": "t0", "name": "web_fetch", "input": {"url": page}})],
+            "tool_use",
+        )];
+        rounds.extend(search_rounds(1..ROUND_LIMIT, "web_search"));
+        harness.script(rounds);
+
+        let paused = run_message(
+            &harness,
+            request(
+                &json!([{"role": "user", "content": format!("Read {page}, then search.")}]),
+                &json!([
+                    {"type": "web_fetch_20250910", "name": "web_fetch"},
+                    {"name": "web_search", "input_schema": {"type": "object"}}
+                ]),
+                stream,
+            ),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(paused["stop_reason"], "pause_turn", "stream={stream}: {paused}");
+        let shown = shape(&paused["content"]);
+        assert_eq!(
+            shown[..2],
+            ["server_tool_use srvtoolu_gw_t0", "web_fetch_tool_result srvtoolu_gw_t0"]
+        );
+        assert!(shown[2..].iter().all(|block| block.starts_with("text ")), "{shown:?}");
     }
 }
 

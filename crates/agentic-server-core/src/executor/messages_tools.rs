@@ -126,7 +126,7 @@ pub(super) async fn execute_gateway_calls(
         .collect();
     let execution_slots = policy.new_round_execution_slots();
     let execution_slots = &execution_slots;
-    join_all(admissions.into_iter().map(|(admission, mcp)| async move {
+    let executed = join_all(admissions.into_iter().map(|(admission, mcp)| async move {
         let mut executed = run(admission, registry, view.key, policy, execution_slots, metrics).await;
         if mcp.is_some() {
             executed.server_result = Some(ClientToolResult::Mcp(KnownContentBlock::mcp_tool_result(
@@ -135,7 +135,11 @@ pub(super) async fn execute_gateway_calls(
         }
         executed
     }))
-    .await
+    .await;
+    if executed.iter().any(|call| call.server_result.is_some()) {
+        ctx.mark_resumable();
+    }
+    executed
 }
 
 /// Decide whether one call may run. `max_uses` limits uses, not calls: a
