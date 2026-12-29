@@ -690,6 +690,7 @@ These files use `sessions`, not the HTTP `turns` schema or synthesized SSE.
 | `record_image_input_cassettes.sh` | Matching two-turn image-input conversations (streaming + non-streaming) | gateway and OpenAI reference |
 | `record_text_file_input_cassettes.sh` | Inline text-file turns, `previous_response_id` continuation, and compaction (streaming + non-streaming) | gateway (compaction calls: direct vLLM) and OpenAI reference |
 | `record_dynamo_cassettes.sh` | Stateful two-turn and client-executed function tool call cassettes (streaming + non-streaming) | NVIDIA Dynamo frontend |
+| `record_messages_pause_turn.py` | Messages search turn paused after 10 rounds and its continuation (JSON + SSE) | gateway's upstream traffic to vLLM |
 | `record_dynamo_messages_cassettes.sh` | Two-round Messages web-search cassettes (streaming + non-streaming), validated before replacement | Existing NVIDIA Dynamo frontend |
 | `record_sglang_cassettes.sh` | Same shared executor scenarios as Dynamo, staged validation and sanitized provenance | SGLang |
 | `record_tool_search_cassettes.sh` | Four-turn mixed function/namespace client tool-search characterization; gateway blocking, HTTP/SSE, and WebSocket acceptance | gateway and OpenAI reference |
@@ -784,6 +785,24 @@ message IDs. It repeats the database restart with SQLite or an isolated database
 checks owner isolation and rejection of an already-consumed parent without extra inference, and verifies that
 Messages does not write Responses, items, or conversations. No provider is contacted during replay.
 Pass `--database-url` with an isolated PostgreSQL database to exercise the live recording flow on PostgreSQL too.
+
+### Messages paused turn (vLLM)
+
+`record_messages_pause_turn.py` asks for a trail of 12 searches in `messages/pause-turn/clues.json`, where each result
+names the next query. The gateway stops after 10 rounds with `pause_turn`, and the recorder sends the content back
+until the answer. The YAMLs hold the 13 upstream requests of both client requests, over JSON and SSE.
+These are vLLM/gateway captures, not Anthropic reference captures. Only the search service is deterministic.
+
+Recorded with vLLM `0.36.0`, `Qwen/Qwen3-30B-A3B-GPTQ-Int4` and an NVIDIA A40. From the repository root:
+
+```bash
+vllm serve Qwen/Qwen3-30B-A3B-GPTQ-Int4 --port 8000 --tool-call-parser hermes --enable-auto-tool-choice \
+  --reasoning-parser qwen3 --generation-config vllm --max-model-len 32768
+cargo build -p agentic-server --bin agentic-server
+python crates/agentic-server-core/tests/cassettes/record_messages_pause_turn.py \
+  --binary target/debug/agentic-server --vllm http://127.0.0.1:8000
+cargo test -p agentic-server --test messages_pause_turn_cassette_test
+```
 
 ### Text-only (OpenAI)
 
