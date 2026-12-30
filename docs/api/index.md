@@ -1068,8 +1068,9 @@ One request runs at most 10 rounds. If the tenth still calls a gateway tool, the
 response has the content so far and `stop_reason: "pause_turn"`. To continue,
 append that content unchanged as an `assistant` message and send the same
 request again, with no new user message. A [message thread](#message-threads)
-continues with `messages: []`. A continued turn can pause again, and a forced
-`tool_choice` applies again.
+continues with `messages: []`. A continued turn can pause again. A forced
+`tool_choice` applies again and `max_uses` starts over; Anthropic counts
+`max_uses` across the whole turn.
 
 The model may repeat calls that were hidden from a stateless client. If every
 gateway call was hidden, a stateless turn ends with an `api_error` instead.

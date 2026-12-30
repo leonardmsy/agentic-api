@@ -2011,11 +2011,12 @@ the model read.
 
 Both loops run at most `MAX_GATEWAY_TOOL_ROUNDS` rounds. A turn that needs more ends with
 `MessagesRoundDecision::Pause`, through the same delivery as any other turn and with
-`stop_reason: pause_turn`. Its content ends with the last result, where Anthropic's ends with
-the next call, still to run; the client sends either back unchanged. The replay above continues
-a stateless turn. A thread keeps a paused checkpoint that ends with the tool results. A turn
-that only ran hidden calls and has no checkpoint (stateless, or answered by a fallback model)
-fails with the `round_budget` category instead, because continuing would repeat the same rounds.
+`stop_reason: pause_turn`. The tenth round's calls have run by then, where Anthropic's content
+ends with the next call, still to run; the client sends either back unchanged. The replay above
+continues a stateless turn. A thread keeps a paused checkpoint that ends with the tool results.
+A turn that only ran hidden calls and has no checkpoint (stateless, or answered by a fallback
+model) fails with the `round_budget` category instead, because continuing would repeat the same
+rounds.
 
 `MessagesUsage` reads known counters from each round's `usage`. `MessagesUsageTotals` folds them across
 rounds, including hidden gateway rounds. The JSON message and final SSE `message_delta` report those

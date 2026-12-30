@@ -114,13 +114,14 @@ def record_reference(args, stream, directory):
     headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"}
     try:
         with httpx.Client(timeout=300, trust_env=False, headers=headers) as client:
-            stops, final = converse(client, f"http://127.0.0.1:{port}", request)
+            stops, _ = converse(client, f"http://127.0.0.1:{port}", request)
     finally:
         _stop_proxy(proxy)
-    searches = [sum(b["type"] == "server_tool_use" for b in m["content"])
-                for m in request["messages"] if m["role"] == "assistant"]
-    assert stops == ["pause_turn", "end_turn"], (stops, searches)
-    print(f"Validated {output.name}: {searches} searches, one pause.")
+    paused = request["messages"][1]["content"]
+    results = sum(block["type"] == "web_search_tool_result" for block in paused)
+    assert stops == ["pause_turn", "end_turn"], stops
+    assert results == 10 and paused[-1]["type"] == "server_tool_use", paused
+    print(f"Validated {output.name}: paused after {results} searches with the next one pending.")
 
 
 def main():

@@ -209,10 +209,14 @@ fn stream_id(body: &str) -> String {
 
 async fn response_id(response: reqwest::Response, stream: bool) -> String {
     assert_eq!(response.status(), StatusCode::OK);
+    body_id(&response.text().await.unwrap(), stream)
+}
+
+fn body_id(body: &str, stream: bool) -> String {
     if stream {
-        return stream_id(&response.text().await.unwrap());
+        return stream_id(body);
     }
-    let message = response.json::<Value>().await.unwrap();
+    let message: Value = serde_json::from_str(body).unwrap();
     message["id"].as_str().unwrap().to_owned()
 }
 
@@ -501,14 +505,7 @@ async fn a_thread_out_of_rounds_pauses_and_continues_from_its_checkpoint() {
         assert_eq!(response.status(), StatusCode::OK);
         let body = response.text().await.unwrap();
         assert!(body.contains("pause_turn"), "{body}");
-        let id = if stream {
-            stream_id(&body)
-        } else {
-            serde_json::from_str::<Value>(&body).unwrap()["id"]
-                .as_str()
-                .unwrap()
-                .to_owned()
-        };
+        let id = body_id(&body, stream);
 
         let mut next = continuation(&id, stream);
         next["metadata"] = first["metadata"].clone();
@@ -544,14 +541,7 @@ async fn a_thread_that_used_a_fallback_model_pauses_only_on_shown_calls() {
         first["tools"] = json!([shown]);
         let body = send(&url, &first).await.text().await.unwrap();
         assert!(body.contains("pause_turn"), "{body}");
-        let id = if stream {
-            stream_id(&body)
-        } else {
-            serde_json::from_str::<Value>(&body).unwrap()["id"]
-                .as_str()
-                .unwrap()
-                .to_owned()
-        };
+        let id = body_id(&body, stream);
         let mut next = continuation(&id, stream);
         next["messages"] = json!([]);
         let response = send(&url, &next).await;

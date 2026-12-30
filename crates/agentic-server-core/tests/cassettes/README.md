@@ -796,7 +796,7 @@ Only the search service is deterministic.
 The `messages-pause-turn-anthropic-*` YAMLs are the Anthropic reference, recorded with `claude-haiku-5-5`. Its search is
 live, so the prompt lists the queries and `allowed_domains` keeps the results empty. Anthropic also pauses after 10
 searches, but its content ends with the next call, which the continuation runs first. The gateway's content ends with
-the last result.
+the last result, so a turn that needs exactly 10 searches pauses too.
 
 Gateway recorded with vLLM `0.36.0`, `Qwen/Qwen3-30B-A3B-GPTQ-Int4` and an NVIDIA A40. From the repository root:
 
