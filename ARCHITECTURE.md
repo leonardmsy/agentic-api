@@ -769,6 +769,8 @@ and cassette tooling. Keep Serde wire-format attributes on the owning type.
 the Codex model catalog, web-search providers, and file-search embeddings. It checks both `Content-Length`
 and bytes actually received. Callers own decoding and translate `BoundedBodyError::{TooLarge, Transport}`
 into their existing errors; inference retains its separate streaming framing and progress-timeout policy.
+`utils::partial_json` reads JSON text that may stop before its end. The stream translators and the custom and shell
+handlers share it.
 
 ### Prefer established Rust patterns
 
@@ -823,8 +825,9 @@ goes through it, so it lowers the public records the model never read (search it
   search/MCP calls, reasoning — plus the `ApplyDone` trait described below), `tools.rs`
   (the normalized `FunctionTool` and `ToolChoice`, distinct from tool *declarations*),
   `reasoning.rs` (typed reasoning content, summaries, item status, and bounded opaque
-  state), and `usage.rs` (token accounting structs). `ResponsesInput::model_input()` (through
-  `normalized_model_input`) is the final model-visibility boundary used by `RequestPayload::to_upstream_request`.
+  state), `cut_off.rs` (which calls were cut off and whether a call's output is optional), and `usage.rs`
+  (token accounting structs). `ResponsesInput::model_input()` (through `normalized_model_input`) is the final
+  model-visibility boundary used by `RequestPayload::to_upstream_request`.
   `input/search_history.rs` pairs search items (a client item by its `call_id`, a hosted output with the oldest open
   hosted call, whose item id is the model's call id) and lowers them. Replayed `mcp_call`, `web_search_call` and
   `code_interpreter_call` records are lowered by `normalized_model_input`, as stored ones are. It removes
@@ -938,7 +941,7 @@ ResponsesInput::model_input()          ← final upstream-visibility filter
   rebuilding continuation input from persisted history. Already stored `InputItem`s
   pass through unchanged.
 
-A completed assistant message can have no content parts when generation stops immediately.
+A completed or incomplete assistant message can have no content parts when generation stops immediately.
 Both client-submitted and stored history retain its ID and empty content array.
 `ResponsesInput::normalized_model_input` converts that array to empty text so the model receives the assistant turn.
 
@@ -1031,13 +1034,15 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   matches no call is rejected with the `OpenAI` unknown-call error; a function/custom kind
   mismatch is an invalid request. Valid unresolved calls remain ordered by their original emission,
   and the first unresolved synchronous client-executed call produces the existing
-  missing-output error. An async call (`async: true` on the call item) may stay
-  unresolved; it ends neither the resolved prefix used by
+  missing-output error. An async call (`async: true` on the call item) and an `incomplete`
+  function, custom, shell or computer call, cut off by the token limit, may stay unresolved but still
+  accept an output (`InputItem::output_is_optional`); such a call ends neither the resolved prefix used by
   compaction nor the continuation. A compaction window (`model_items`) shows the model an async
-  call that was still open at its checkpoint. `types/io/input/window.rs` owns the async-record
-  retention rule used by request replacement, multi-agent compaction, and session histories.
+  call that was still open at its checkpoint, and a cut-off call only once its output arrives. A stored
+  cut-off client `tool_search_call` is left out of a continuation instead. `types/io/input/window.rs` owns the
+  call-record retention rule used by request replacement, multi-agent compaction, and session histories.
   `executor/compaction/carry_over.rs` places the request's own retained records around its checkpoint.
-  The retained-window scanner keeps every async
+  The retained-window scanner keeps every such
   call and the last output that answers it, outside the model view, so a further output still
   finds its call while repeated outputs do not accumulate. Durable single-agent continuation separately trims
   stored row references at automatic compaction, so this scanner does not guarantee retention across later stored
@@ -1046,11 +1051,11 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   Standalone and explicit-trigger compaction replace the request's own items, so they store some of them again, as the
   request supplied them. Before the compaction item (the answered call and its output leave the
   window together) go outputs that answer calls made before the request, and the request's own
-  answered async calls with the last output for each; after it go the async calls the request
+  answered async calls and cut-off calls with the last output for each; after it go the async calls the request
   made that are still open. A call already stored keeps its place, so no item or `call_id`
   repeats. Multi-agent runs route outputs through the pending-call ledger, which knows only
-  the calls the gateway emitted, so there a further output for an async call the client
-  supplied itself is rejected, with or without compaction. An async call answered before the
+  the calls the gateway emitted and those still open when a single-agent history became a tree, so there a further
+  output for an async call the client supplied already answered is rejected, with or without compaction. An async call answered before the
   checkpoint returns to the model view when a further output for it arrives after the
   checkpoint.
   Gateway-executed built-in tool calls are resolved and
@@ -1103,8 +1108,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   `multi_agent/pending_calls.rs` retains each client call's originating agent, turn and
   kind. It validates output batches before mutation, retains accepted outputs until
   transfer to canonical context, and keeps resolved IDs for duplicate detection.
-  An async call's owner record says so: its owner does not wait for it
-  (`awaiting_outputs` lists only synchronous calls), and repeated outputs for it are
+  The owner record of an async or cut-off call says that its output is optional: its owner does not wait for it
+  (`awaiting_outputs` lists only the other calls), and repeated outputs for it are
   queued and transferred in order. Acceptance by this table does not itself resume an
   agent or decide visibility for superseded turns. It complements the existing
   single-history rehydration validator; neither public error mapping nor
@@ -1154,8 +1159,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   rows to the latest compaction, so input-item listings begin there. Multi-agent continuation keeps public history
   and restores its separate tree; its coordinator currently compacts only before inference, without a final pass.
   All paths share `summarize_items`, which summarizes context and returns a typed `CompactedWindow`.
-  `compaction/carry_over.rs` selects and places the request's own async records kept through compaction;
-  tree replacement places async records before the checkpoint. MCP discovery is absorbed with the old window:
+  `compaction/carry_over.rs` selects and places the request's own call records kept through compaction;
+  tree replacement places call records before the checkpoint. MCP discovery is absorbed with the old window:
   it is absent from standalone compact output and must run again on continuation. The shared
   `ResponsesInput::mcp_list_tools` view in `types/io/input/window.rs` exposes only listings after the latest
   checkpoint, for tool-search preparation, discovery reuse, and registry lifecycle suppression. Loaded deferred
@@ -1422,6 +1427,7 @@ can start a new turn.
 When enabling multi-agent on a stored single-agent response or conversation,
 attributed input is processed together with the complete resolved history, so
 earlier user and assistant items remain available.
+A history without attributed items becomes the root's, and `register_open_calls` gives the root its open calls.
 There is no private replay envelope or mandatory compaction at the response boundary.
 Actual automatic per-agent compaction remains separate. Explicit stored parent IDs and
 conversations can still restore an internal tree; `store:false` leaves the new turn unstored.
@@ -1887,8 +1893,8 @@ The round decision remains in `engine.rs`, after gateway execution:
 | `Continue` | Gateway calls ran, or the only client calls are async (`ClientCalls`), and round budget remains. Append the upstream output plus gateway results, set `tool_choice: auto`, and infer again; pending async calls stay in the input, and `tool/async_execution.rs` adds a note after each one in the upstream copy. |
 | `Incomplete` | Gateway calls ran on the tenth round. Record the final calls/results and return `status: incomplete` instead of leaving a dangling call. |
 
-A call to an MCP tool that needs approval becomes an `mcp_approval_request` in one place, before the round looks for
-client-owned calls: `ToolRegistry::request_approvals`, right after `ensure_loaded_calls`. The next request answers it
+A call to an MCP tool that needs approval becomes an `mcp_approval_request`, unless it was cut off, in one place, before
+the round looks for client-owned calls: `ToolRegistry::request_approvals`, right after `ensure_loaded_calls`. The next request answers it
 with an `mcp_approval_response`. History is the only approval state: `CallLedger` in `pending_calls.rs` tracks a request
 like a client-owned call, whether the items come from a stored response, a conversation or the request itself. It
 refuses a turn that does not answer every open request once, and rehydration keeps the approved requests whose call has
@@ -2616,7 +2622,8 @@ the operator enables it, and Eryx runtime readiness succeeds.
   derived from its parallel-safety declaration. A generic adapter checks the
   executor/parameter pair at construction and erases only that valid bound pair for
   heterogeneous registry storage. The scheduler therefore never handles untyped JSON
-  configuration or downcasts. Keeping ownership explicit avoids inferring execution
+  configuration or downcasts. `GatewayBinding::execute` fails a cut-off call without
+  running it. Keeping ownership explicit avoids inferring execution
   policy from whether a handler happens to be present.
 - **`registry.rs`** — `ToolRegistry`, a request-scoped map from model-visible tool name
   to `ToolEntry { tool_type, server_label, ownership }`. Its responsibility is to keep
