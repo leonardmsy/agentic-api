@@ -19,7 +19,7 @@ struct CutOffCall {
     output: Value,
 }
 
-fn cut_off_calls() -> [CutOffCall; 9] {
+fn cut_off_calls() -> [CutOffCall; 11] {
     let write_file = json!({"type": "function", "name": "write_file", "parameters": {"type": "object"}});
     let shell = json!({"type": "shell", "environment": {"type": "local"}});
     let shell_output = json!({"type": "shell_call_output", "call_id": "call_1", "status": "incomplete", "output": [
@@ -73,6 +73,22 @@ fn cut_off_calls() -> [CutOffCall; 9] {
             public: json!({"type": "custom_tool_call", "id": "ctc_1", "call_id": "call_1", "name": "write_doc",
                 "input": "  ", "status": "incomplete"}),
             output: json!({"type": "custom_tool_call_output", "call_id": "call_1", "output": "not run"}),
+        },
+        CutOffCall {
+            tool: json!({"type": "custom", "name": "write_doc"}),
+            upstream_name: "write_doc",
+            upstream_arguments: r#"{}{"input":"Once"#,
+            public: json!({"type": "custom_tool_call", "id": "ctc_1", "call_id": "call_1", "name": "write_doc",
+                "input": "Once", "status": "incomplete"}),
+            output: json!({"type": "custom_tool_call_output", "call_id": "call_1", "output": "not run"}),
+        },
+        CutOffCall {
+            tool: shell.clone(),
+            upstream_name: "shell",
+            upstream_arguments: "{}",
+            public: json!({"type": "shell_call", "id": "sh_1", "call_id": "call_1", "status": "incomplete",
+                "action": {"commands": []}}),
+            output: shell_output.clone(),
         },
         CutOffCall {
             tool: shell.clone(),

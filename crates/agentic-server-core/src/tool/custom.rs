@@ -221,7 +221,7 @@ fn cut_off_input(arguments: &str) -> Option<String> {
     let encoded = match custom_input_start(arguments) {
         Some(start) => &arguments[start..],
         None if stops_before_input(arguments) => "",
-        None if stops_early(arguments) => arguments.strip_prefix('"')?,
+        None if stops_early(arguments) => arguments.trim_start().strip_prefix('"')?,
         None => return None,
     };
     let input = decode_string_prefix(encoded).ok()?;
@@ -230,8 +230,8 @@ fn cut_off_input(arguments: &str) -> Option<String> {
 
 fn stops_before_input(arguments: &str) -> bool {
     let compact: String = arguments.split_whitespace().collect();
-    // vLLM's blocking response can report partial arguments as `{}`.
-    compact == "{}" || r#"{"input":"#.starts_with(&compact)
+    // vLLM can put `{}` before the arguments, or report partial ones as `{}`.
+    r#"{"input":"#.starts_with(compact.strip_prefix("{}").unwrap_or(&compact))
 }
 
 /// Where the text of the `input` string starts in arguments that may stop early.
@@ -273,6 +273,7 @@ mod tests {
             (r#"{"input":""#, ""),
             (r#"{"input":"  "#, "  "),
             (r#"{"input":"Once \"up\u00"#, "Once \"up"),
+            (r#"{}{"inp"#, ""),
             (r#"{}{"input":"Once"#, "Once"),
             (r#""Once upon"#, "Once upon"),
             (r#""Once" upon"#, r#""Once" upon"#),

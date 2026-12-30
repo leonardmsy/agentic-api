@@ -66,7 +66,12 @@ impl ToolTranslator for ShellTranslator {
                 };
                 match event {
                     ToolEvent::Delta(_) => incremental_shell_commands(state, call.arguments()),
-                    ToolEvent::ArgumentsDone(_) if call.arguments_stop_early() => Ok(Vec::new()),
+                    // Only the finished item says whether arguments that don't parse were cut off.
+                    ToolEvent::ArgumentsDone(_)
+                        if ShellHandler::action(call.arguments(), MessageStatus::Completed).is_err() =>
+                    {
+                        Ok(Vec::new())
+                    }
                     ToolEvent::ArgumentsDone(_) | ToolEvent::Done(_) => {
                         let mut frames = Vec::new();
                         if !state.added {

@@ -18,7 +18,6 @@ use crate::executor::response_budget::{ExecutorResponseBudget, RETAINED_CONTAINE
 use crate::types::event::ResponseStatus;
 use crate::types::io::{FunctionToolCall, OutputItem, ResponseUsage};
 use crate::types::request_response::{IncompleteDetails, ResponseSampling};
-use crate::utils::partial_json::stops_early;
 
 mod active;
 mod active_text;
@@ -91,12 +90,6 @@ impl AccumulatedFunctionCall<'_> {
         } else {
             &self.item.arguments
         }
-    }
-
-    /// Whether the arguments end before their JSON does. Only the finished item says whether the call was cut off, so
-    /// translators wait for it.
-    pub(super) fn arguments_stop_early(&self) -> bool {
-        stops_early(self.arguments())
     }
 }
 

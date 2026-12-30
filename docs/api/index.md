@@ -292,6 +292,9 @@ as a message holding the text generated so far. The next turn needs no output fo
 except for a stored `tool_search_call` or `computer_call` without actions, which the next turn leaves out. OpenAI
 instead marks a cut-off `shell_call` as `completed` and rejects a next turn without its output.
 
+The gateway doesn't run a cut-off call to one of its own tools. A web search or MCP call is returned as `failed`, and
+a hosted `tool_search_call` as `completed` with no tools loaded.
+
 #### Async client tools
 
 `async: true` on a `function` or `custom` tool, including a function member of a

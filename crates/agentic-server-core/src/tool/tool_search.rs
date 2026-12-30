@@ -593,6 +593,12 @@ pub(crate) fn completed_public_call(call: &FunctionToolCall) -> Result<ToolSearc
     Ok(public)
 }
 
+pub(crate) fn incomplete_public_call(call: &FunctionToolCall) -> Result<ToolSearchCall, ToolError> {
+    let mut public = started_public_call(call)?;
+    public.status = ToolSearchStatus::Incomplete;
+    Ok(public)
+}
+
 pub(crate) fn project_synthetic_call(
     call: &FunctionToolCall,
     response_status: ResponseStatus,
@@ -602,11 +608,7 @@ pub(crate) fn project_synthetic_call(
         return completed_public_call(call).map(Some);
     }
     match response_status {
-        ResponseStatus::Incomplete => {
-            let mut public = started_public_call(call)?;
-            public.status = ToolSearchStatus::Incomplete;
-            Ok(Some(public))
-        }
+        ResponseStatus::Incomplete => incomplete_public_call(call).map(Some),
         ResponseStatus::Error => Ok(None),
         ResponseStatus::InProgress | ResponseStatus::Completed => Err(invalid_upstream_search_call()),
     }
@@ -635,10 +637,6 @@ pub(crate) fn ensure_function_is_available(is_withheld: bool) -> Result<(), Tool
         return Err(invalid_upstream_withheld_function_call());
     }
     Ok(())
-}
-
-pub(crate) fn validate_public_arguments(arguments: &str) -> Result<(), ToolError> {
-    json_value(arguments).map(|_| ())
 }
 
 pub(crate) fn strict_started_function(item: &Value) -> Result<FunctionToolCall, ToolError> {

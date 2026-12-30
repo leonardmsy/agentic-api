@@ -69,17 +69,12 @@ impl ToolTranslator for ToolSearchTranslator {
                     &public,
                 )?])
             }
-            ToolEvent::ArgumentsDone(_) if call.arguments_stop_early() => Ok(Vec::new()),
-            ToolEvent::ArgumentsDone(_) => {
-                ensure_function_call_size(call.arguments())?;
-                tool_search::validate_public_arguments(call.arguments())?;
-                Ok(Vec::new())
-            }
+            // The finished item says whether the call was cut off, so its arguments are checked then.
+            ToolEvent::ArgumentsDone(_) => Ok(Vec::new()),
             ToolEvent::Done(original) => {
                 ensure_function_call_size(call.arguments())?;
                 if call.item.is_cut_off() {
-                    let mut public = tool_search::started_public_call(call.item)?;
-                    public.status = ToolSearchStatus::Incomplete;
+                    let public = tool_search::incomplete_public_call(call.item)?;
                     let frame = tool_search_frame(SSEEventType::OutputItemDone, call.output_index, &public)?;
                     return Ok(vec![frame]);
                 }

@@ -5,7 +5,7 @@ use crate::events::{EventFrame, SSEEventType};
 use crate::executor::accumulator::AccumulatedFunctionCall;
 use crate::executor::error::{ExecutorError, ExecutorResult};
 use crate::executor::gateway_accumulator::synthetic_event_at;
-use crate::tool::custom::{CustomToolMap, custom_input_start, input_from_arguments};
+use crate::tool::custom::{CustomToolMap, custom_input_start, input_from_arguments, try_input_from_arguments};
 use crate::types::event::MessageStatus;
 use crate::types::io::{CustomToolCall, OutputItem};
 use crate::utils::common::serialize_to_value_or_custom_default;
@@ -68,7 +68,10 @@ impl ToolTranslator for CustomTranslator {
                 };
                 match event {
                     ToolEvent::Delta(_) => Ok(incremental_custom_delta(state, call.arguments())?.into_iter().collect()),
-                    ToolEvent::ArgumentsDone(_) if call.arguments_stop_early() => Ok(Vec::new()),
+                    // Only the finished item says whether arguments that don't parse were cut off.
+                    ToolEvent::ArgumentsDone(_) if try_input_from_arguments(call.arguments()).is_none() => {
+                        Ok(Vec::new())
+                    }
                     ToolEvent::ArgumentsDone(_) => finish_custom_input(state, &call),
                     ToolEvent::Done(_) => {
                         let mut frames = finish_custom_input(state, &call)?;

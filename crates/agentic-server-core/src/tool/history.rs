@@ -237,7 +237,7 @@ mod tests {
             "id":"fc_lookup","call_id":"call_lookup","name":"history.list","arguments":"{}","status":"incomplete"
         }))
         .unwrap();
-        let result = ToolOutput::success("call_lookup", "{}");
+        let result = ToolOutput::failure("call_lookup", "cut off");
         let item = handler.public_output(&call, &result, GatewayCallStatus::Failed, &params);
         assert!(matches!(item, Some(OutputItem::FunctionCall(call)) if call.status == MessageStatus::Incomplete));
     }

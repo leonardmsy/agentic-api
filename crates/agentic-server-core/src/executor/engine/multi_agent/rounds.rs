@@ -345,7 +345,7 @@ impl MultiAgentRun {
     }
 
     /// Registers this round's client calls for output routing. The agent waits for the client
-    /// unless a call's output is optional.
+    /// when any of them needs an output.
     pub(super) fn register_client_calls(
         &mut self,
         turn: &AgentTurnKey,

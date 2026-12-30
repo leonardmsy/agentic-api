@@ -776,8 +776,8 @@ goes through it, so it lowers the public records the model never read (search it
   search/MCP calls, reasoning — plus the `ApplyDone` trait described below), `tools.rs`
   (the normalized `FunctionTool` and `ToolChoice`, distinct from tool *declarations*),
   `reasoning.rs` (typed reasoning content, summaries, item status, and bounded opaque
-  state), `cut_off.rs` (which calls were cut off and whether a call's output is optional), and `usage.rs` (token accounting structs). `ResponsesInput::model_input()` (through
-  `normalized_model_input`) is the final model-visibility boundary used by `RequestPayload::to_upstream_request`.
+  state), `cut_off.rs` (which calls were cut off and whether a call's output is optional), and `usage.rs`
+  (token accounting structs). `ResponsesInput::model_input()` (through `normalized_model_input`) is the final model-visibility boundary used by `RequestPayload::to_upstream_request`.
   `input/search_history.rs` pairs search items (a client item by its `call_id`, a hosted output with the oldest open
   hosted call, whose item id is the model's call id) and lowers them. Replayed `mcp_call`, `web_search_call` and
   `code_interpreter_call` records are lowered by `normalized_model_input`, as stored ones are. It removes
@@ -988,8 +988,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   accept an output (`InputItem::output_is_optional`); such a call ends neither the resolved prefix used by
   compaction nor the continuation. A compaction window (`model_items`) shows the model an async
   call that was still open at its checkpoint, and a cut-off call only once its output arrives. A stored
-  cut-off client `tool_search_call` is left out of a continuation instead. `types/io/input/window.rs` owns the call-record
-  retention rule used by request replacement, multi-agent compaction, and session histories.
+  cut-off client `tool_search_call` is left out of a continuation instead. `types/io/input/window.rs` owns the
+  call-record retention rule used by request replacement, multi-agent compaction, and session histories.
   `executor/compaction/carry_over.rs` places the request's own retained records around its checkpoint.
   The retained-window scanner keeps every such
   call and the last output that answers it, outside the model view, so a further output still

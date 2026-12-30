@@ -115,7 +115,7 @@ impl SearchHistory {
                         SearchPairing::Paired(hosted_private_call_id(&call.id))
                     }
                     (ToolSearchExecution::Client, Some(call_id))
-                        if call.status == ToolSearchStatus::Incomplete && !answered.contains(call_id.as_str()) =>
+                        if item.borrow().is_cut_off_call() && !answered.contains(call_id.as_str()) =>
                     {
                         SearchPairing::OpenCall
                     }
