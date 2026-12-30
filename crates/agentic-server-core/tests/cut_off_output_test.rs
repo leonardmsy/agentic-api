@@ -170,9 +170,21 @@ fn request(stream: bool, tools: &Value) -> RequestPayload {
     .unwrap()
 }
 
+fn multi_agent(tool: &Value, input: Value) -> RequestPayload {
+    let mut request = request(false, &json!([tool]));
+    request.multi_agent = serde_json::from_value(json!({"enabled": true})).unwrap();
+    request.input = serde_json::from_value(input).unwrap();
+    request
+}
+
+fn user(text: &str) -> Value {
+    json!({"role": "user", "content": text})
+}
+
 async fn replay(events: &[Value], tools: &Value) -> ResponsePayload {
     let request = request(true, tools);
     let context = RequestContext {
+        approved_mcp_calls: None,
         multi_agent_tree: None,
         original_request: request.clone(),
         enriched_request: request,
@@ -409,13 +421,6 @@ async fn a_cut_off_collaboration_call_starts_no_agent() {
 
 #[tokio::test]
 async fn a_cut_off_client_call_does_not_block_a_multi_agent_run() {
-    let multi_agent = |tool: &Value, input: Value| {
-        let mut request = request(false, &json!([tool]));
-        request.multi_agent = serde_json::from_value(json!({"enabled": true})).unwrap();
-        request.input = serde_json::from_value(input).unwrap();
-        request
-    };
-    let user = |text: &str| json!({"role": "user", "content": text});
     for call in cut_off_calls().into_iter().filter(runs_multi_agent) {
         let cut_off = || cut_off_call_response(false, call.upstream_name, call.upstream_arguments, "incomplete");
         for input in [
@@ -444,6 +449,46 @@ async fn a_cut_off_client_call_does_not_block_a_multi_agent_run() {
         replay.store = false;
         let (answer, _) = support::run_to_end(replay, &fixture.exec_ctx).await;
         assert_eq!(output(&answer)[0]["type"], "message", "replayed {}", call.public);
+    }
+}
+
+#[tokio::test]
+async fn a_multi_agent_turn_can_follow_a_single_agent_one_with_an_open_call() {
+    let lookup = json!({"type": "function", "name": "lookup", "parameters": {"type": "object"}, "async": true});
+    let lookup_output = json!({"type": "function_call_output", "call_id": "call_1", "output": "42"});
+    let async_call = support::function_call_response("fc_1", "call_1", "lookup", "{}");
+    let mut cases = vec![(lookup, lookup_output, vec![async_call, support::text_response("ok")])];
+    for call in cut_off_calls().into_iter().filter(runs_multi_agent) {
+        let cut_off = cut_off_call_response(false, call.upstream_name, call.upstream_arguments, "incomplete");
+        cases.push((call.tool, call.output, vec![cut_off]));
+    }
+    for (tool, late_output, mut responses) in cases {
+        responses.extend((0..2).map(|_| support::text_response("ok")));
+        let fixture = support::TestFixture::new_with_responses(responses).await;
+        let (mut previous, _) = support::run_to_end(request(false, &json!([tool])), &fixture.exec_ctx).await;
+        for input in [json!([user("Go on")]), json!([late_output])] {
+            let mut next = multi_agent(&tool, input);
+            next.previous_response_id = Some(previous.id);
+            (previous, _) = support::run_to_end(next, &fixture.exec_ctx).await;
+            assert_eq!(output(&previous)[0]["type"], "message", "{tool}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_replayed_open_call_blocks_a_multi_agent_run_unless_it_is_async() {
+    let tool = json!({"type": "function", "name": "lookup", "parameters": {"type": "object"}});
+    for (is_async, inferences) in [(true, 1), (false, 0)] {
+        let fixture = support::TestFixture::new_with_responses(vec![support::text_response("ok")]).await;
+        let mut call = function_call("lookup", "{}", "completed");
+        call["async"] = json!(is_async);
+        let request = multi_agent(&tool, json!([user("Look it up"), call, user("Go on")]));
+        let result = ExecuteRequest::new(request, Arc::clone(&fixture.exec_ctx)).run().await;
+        assert_eq!(result.is_ok(), is_async);
+        if let Err(error) = result {
+            assert!(error.to_string().contains("No tool output found"), "{error}");
+        }
+        assert_eq!(fixture.request_bodies().await.len(), inferences);
     }
 }
 
@@ -487,14 +532,16 @@ async fn a_cut_off_client_tool_search_is_incomplete_and_does_not_block_the_next_
 #[tokio::test]
 async fn a_cut_off_client_call_accepts_its_output_after_a_compaction() {
     let compact_at_once = json!([{"type": "compaction", "compact_threshold": 1}]);
-    for multi_agent in [false, true] {
+    let search =
+        json!({"type": "tool_search", "execution": "client", "description": "d", "parameters": {"type":"object"}});
+    for (multi_agent, searches) in [(false, false), (false, true), (true, false), (true, true)] {
         for call in cut_off_calls()
             .into_iter()
             .filter(|call| !multi_agent || runs_multi_agent(call))
         {
             for (explicit, answered) in [(false, false), (false, true), (true, false), (true, true)] {
                 let case = format!(
-                    "{}, multi-agent {multi_agent}, explicit {explicit}, answered {answered}",
+                    "{}, multi-agent {multi_agent}, searches {searches}, explicit {explicit}, answered {answered}",
                     call.public
                 );
                 let mut responses = vec![
@@ -504,7 +551,12 @@ async fn a_cut_off_client_call_accepts_its_output_after_a_compaction() {
                 responses.extend((0..4).map(|_| support::text_response("ok")));
                 let fixture = support::TestFixture::new_with_responses(responses).await;
                 let turn = |input: Value, previous: Option<String>| {
-                    let mut request = request(false, &json!([call.tool]));
+                    let tools = if searches {
+                        json!([call.tool, search])
+                    } else {
+                        json!([call.tool])
+                    };
+                    let mut request = request(false, &tools);
                     request.multi_agent = serde_json::from_value(json!({"enabled": multi_agent})).unwrap();
                     request.input = serde_json::from_value(input).unwrap();
                     request.previous_response_id = previous;

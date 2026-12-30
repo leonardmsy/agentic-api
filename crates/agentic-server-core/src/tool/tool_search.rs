@@ -184,7 +184,7 @@ impl CatalogEntry {
 ///
 /// Preparation builds the request's [`ToolCatalog`] here; the response's tool registry then takes it and owns it for
 /// the rest of the response. What remains is the public snapshot persistence needs (the effective declarations and
-/// the loaded definitions, which the registry updates after each load) and preparation's private request views.
+/// the loaded definitions, which the registry updates after each load) and the private tools used for inference.
 ///
 /// The state deliberately has no `Serialize` implementation and its `Debug`
 /// output contains counts only.
@@ -197,7 +197,6 @@ pub struct ToolSearchState {
     /// Public definitions loads resolved, in first-load order, for persistence.
     loaded_tools: Vec<ResponsesTool>,
     private_upstream_tools: Option<Vec<ResponsesTool>>,
-    inference_input: Option<ResponsesInput>,
     synthetic_tool_search: Option<ToolSearchToolParam>,
     /// Whether the gateway runs this request's search (`execution: "server"`).
     hosted: bool,
@@ -227,7 +226,6 @@ impl fmt::Debug for ToolSearchState {
                 "private_upstream_tool_count",
                 &self.private_upstream_tools.as_ref().map_or(0, Vec::len),
             )
-            .field("has_inference_input", &self.inference_input.is_some())
             .field("has_synthetic_tool_search", &self.synthetic_tool_search.is_some())
             .field("hosted", &self.hosted)
             .field("holds_catalog", &self.catalog.is_some())
@@ -243,7 +241,6 @@ impl Default for ToolSearchState {
             effective_tools: None,
             loaded_tools: Vec::new(),
             private_upstream_tools: None,
-            inference_input: None,
             synthetic_tool_search: None,
             hosted: false,
             catalog: None,
@@ -328,7 +325,6 @@ impl ToolSearchState {
             effective_tools,
             loaded_tools: catalog.loaded_public_tools.clone(),
             private_upstream_tools,
-            inference_input: Some(active_input),
             synthetic_tool_search,
             hosted,
             catalog: Some(catalog),
@@ -402,9 +398,9 @@ impl ToolSearchState {
             .map_or(&*NONE, |catalog| &catalog.withheld_function_names)
     }
 
-    /// Replace the request's public tool-search views with the prepared input, whose search items the upstream
-    /// projection lowers, and the private tools used for inference. The retained state then contains only public
-    /// metadata needed after inference.
+    /// Replace the request's public tools with the private tools used for inference. The input keeps its public
+    /// items, which the upstream projection lowers. The retained state then contains only public metadata needed after
+    /// inference.
     ///
     /// # Errors
     ///
@@ -412,11 +408,6 @@ impl ToolSearchState {
     /// with the prepared private tool set.
     pub fn prepare_inference_request(&mut self, request: &mut RequestPayload) -> Result<(), ToolError> {
         validate_effective_tool_choice(request.tool_choice.as_ref(), self.withheld_function_names())?;
-        let input = self
-            .inference_input
-            .take()
-            .ok_or_else(|| ToolError::Config("tool-search inference input has already been consumed".to_owned()))?;
-        request.input = input;
         request.tools = self.private_upstream_tools.take();
         Ok(())
     }

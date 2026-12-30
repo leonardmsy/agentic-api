@@ -9,6 +9,7 @@ use crate::executor::{
         AgentPhase, AgentRegistry, AgentState, CheckpointLimits, ClientCallError, PendingClientCalls, RegistryLimits,
         ValidatedTreeCheckpoint,
     },
+    pending_calls::CallLedger,
     pipeline::AgentPipeline,
     relay::StreamRelay,
     request::{ExecutionContext, RequestContext},
@@ -18,14 +19,14 @@ use crate::tool::{McpDiscoveryState, ToolError, ToolSearchHandler};
 use crate::types::{
     agent::{AgentCompletion, AgentIdentity, AgentMail, AgentMailContent, AgentTurnKey},
     agent_tree::{StoredAgent, StoredTreeSnapshot},
-    client_calls::{ClientToolOutput, ClientToolOutputBatch},
+    client_calls::{ClientCallOwner, ClientCallRegistration, ClientToolOutput, ClientToolOutputBatch},
     io::{InputItem, InputMessage, InputMessageContent, OutputItem, ResponsesInput},
 };
 use crate::utils::common::serialized_size_up_to;
 
 use super::{
-    AgentContext, DEFAULT_COMPACT_THRESHOLD, MAX_AGENTS, MAX_CALLS, MAX_MAIL, MAX_ROUNDS, call_error, invalid,
-    registry_error,
+    AgentContext, DEFAULT_COMPACT_THRESHOLD, MAX_AGENTS, MAX_CALLS, MAX_MAIL, MAX_ROUNDS, SessionAgentRun, call_error,
+    invalid, registry_error,
 };
 
 /// Apply a warmup turn through the same ownership validation as a generated
@@ -216,7 +217,7 @@ pub(super) fn restore_agents(
         None => AgentRegistry::with_budget(limits, budget.clone()).map_err(registry_error)?,
     };
     let response_id = request.response_id.clone();
-    let pending = PendingClientCalls::restore(
+    let mut pending = PendingClientCalls::restore(
         response_id.clone(),
         tree.as_ref().map_or(&[], |tree| tree.client_calls.as_slice()),
         &registry,
@@ -228,22 +229,25 @@ pub(super) fn restore_agents(
         tree.agents
     } else {
         let root = registry.resume_root();
+        let history = if supplied_agents {
+            Vec::new()
+        } else {
+            request
+                .enriched_request
+                .input
+                .input_items()
+                .map(Cow::into_owned)
+                .collect()
+        };
+        register_open_calls(&mut pending, &registry, &root, &history)?;
         vec![StoredAgent {
+            session_subagent_id: None,
             identity: root.agent,
             parent: None,
             turn: root.turn,
             state: AgentState::Active(AgentPhase::Runnable),
             mailbox: Vec::new(),
-            history: if supplied_agents {
-                Vec::new()
-            } else {
-                request
-                    .enriched_request
-                    .input
-                    .input_items()
-                    .map(Cow::into_owned)
-                    .collect()
-            },
+            history,
             loaded_tools: Vec::new(),
             last_task: String::new(),
             final_answer: None,
@@ -264,6 +268,30 @@ pub(super) fn restore_agents(
     Ok(restored)
 }
 
+/// Gives `root` the calls a single-agent history left open, so that a later request can still answer them. Refuses a
+/// history with a call that still needs its output.
+fn register_open_calls(
+    pending: &mut PendingClientCalls,
+    registry: &AgentRegistry,
+    root: &AgentTurnKey,
+    history: &[InputItem],
+) -> ExecutorResult<()> {
+    let ledger = CallLedger::scan(history)?;
+    ledger.require_answered()?;
+    let calls: Vec<_> = ledger
+        .pending()
+        .map(|call| ClientCallRegistration {
+            call_id: call.call_id,
+            owner: ClientCallOwner {
+                agent_turn: root.clone(),
+                kind: call.kind,
+                output_optional: call.output_optional,
+            },
+        })
+        .collect();
+    pending.register_calls(registry, &calls).map_err(call_error)
+}
+
 pub(super) async fn prepare_agent(
     mut stored: StoredAgent,
     parent: &mut RequestContext,
@@ -271,6 +299,9 @@ pub(super) async fn prepare_agent(
     budget: &ExecutorResponseBudget,
 ) -> ExecutorResult<AgentContext> {
     let mut request = parent.enriched_request.clone();
+    if request.session_id.is_some() && !stored.identity.is_root() {
+        SessionAgentRun::inherit_tools(&mut request, &mut stored.loaded_tools, &mut stored.history);
+    }
     request.input = ResponsesInput::from(stored.history.clone());
     request.input.validate()?;
     request.previous_response_id = None;
@@ -281,8 +312,6 @@ pub(super) async fn prepare_agent(
         &stored.loaded_tools,
         parent.original_request.tools.is_some(),
     )?;
-    // Preparation loads the definitions its public search pairs carry; the upstream projection lowers the pairs.
-    stored.history = request.input.input_items().map(Cow::into_owned).collect();
     let ctx = RequestContext::fresh(request.clone(), request, parent.response_id.clone());
     // Preparation discovers tools and makes no inference call, so it sends no upstream headers.
     let mut pipeline = AgentPipeline::new(ctx, tool_search, StreamRelay::detached(), None);

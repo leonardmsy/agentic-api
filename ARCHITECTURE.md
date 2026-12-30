@@ -657,7 +657,8 @@ requests. Session deletion removes its turns and items.
 invented session or agent ID. Store records hold only metadata and enrolled session IDs. Attachment
 and session settings change in one transaction; removing or switching tools preserves membership.
 Each turn records whether history was enabled at admission. History search/list/read queries the
-existing published user and assistant items from those turns, with tenant and live-resource checks.
+existing published user and assistant items from those root turns, with tenant and live-resource checks.
+Child transcripts are read through the subagent routes.
 Deleting a store removes access through that store but leaves session items intact.
 The history API uses `AgentSessionHandler` in `executor/modes/agent_sessions/stores`.
 The model-facing `HistoryHandler`, function schemas, and `HistoryProvider` interface live in `tool/history`.
@@ -669,6 +670,44 @@ Future memory support belongs behind the same `AgentStore` boundary. Memory note
 resources, not reconstructed chat transcripts; their typed content and ownership will extend the
 shared item model when provider recordings establish the contract. No memory API or additional
 transcript persistence path is implemented here.
+
+Multi-agent sessions enter the existing `MultiAgentRun` through canonical `RequestPayload`.
+`modes/agent_sessions/multi_agent` assigns public subagent/turn IDs and persists child output
+through `AgentStore`; the shared registry remains the owner of scheduling, mailbox delivery,
+limits, and continuation. `ResponseMetadata.multi_agent_tree` retains the existing coordinator
+checkpoint; only the latest root turn keeps it. Migration `0017_agent_subagents.sql` adds nullable
+`subagent_id`, `subagent_details`, and `checkpoint_seq` to `agent_session_turns`.
+The first child turn retains its typed public identity for listing without a live event stream;
+usage is aggregated from its existing turn records. The cursor selects only newly admitted input
+after that checkpoint; session admission already owns those item rows, so persistence appends only
+new execution output, including hosted function answers. Root and child turns use the same public-item conversion.
+When the root parks for a client tool, the Sessions adapter atomically persists its completed items, hosted answers,
+and a bounded copy of the existing tree before publishing `requires_action`. That recovery checkpoint retains the
+actual live phases and the last completed canonical histories. The root turn remains `in_progress` while its children
+run: after a crash, lease recovery fails that interrupted turn before rehydration reconciles active tree phases.
+It cannot resume in-flight inference or repeat tool execution. Normal completion replaces this checkpoint with the
+validated quiescent tree. Returning to the outer scheduler does not republish an unchanged required-action set.
+Pending coordination items remain owned by the coordinator until completion,
+with their original relay indexes. While child tasks run, admitted results pass through the existing session
+input application and coordinator client-output router. Sessions children whose mailbox waits are
+cleared at a client-tool boundary become runnable on continuation. Responses parents retain their
+existing wait for child mail.
+
+Root history queries filter on the root `agent_id`; child queries use their public subagent ID
+in the same item column. Child completion and its public items commit atomically under the
+root execution lease. The relay presents the Sessions coordination variants and suppresses
+child token streams before allocating public presentation addresses. Their completed transcripts
+are available through the child history routes; an upstream disconnect in a hidden child stream
+fails that child without leaving a partial root-stream item. Responses still fails the response
+if an upstream disconnect leaves a publicly presented child item unfinished. Shared per-agent
+compaction checkpoints remain internal Session context and use the existing item codec and tree
+continuation state; they are not emitted or listed as public Session items.
+Cancellation reaches the tree owner between coordinator steps, so a pending storage write finishes;
+it joins child tasks and preserves completed items before the session mode settles the root turn.
+Interrupting a hidden child cancels its round at once; the presented root finishes its round first.
+A root turn that ends without completing, through cancellation, failure, or recovery, closes the child
+turns it left running; their pending items take the visibility chosen for the root turn's items. Rehydration reconciles the saved tree with its owning turn's terminal status before
+accepting new input.
 
 Execution and live delivery are process-local. Task ownership is independent of HTTP
 connections, bounded by an execution semaphore, and joined on shutdown. Each subscriber has
@@ -975,7 +1014,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   discovery lifecycle output. After stored history and the new request input are
   combined, `pending_calls.rs` validates the complete continuation's function/custom
   call sequence. A request without stored history runs the same check when its input
-  replays search items, since the ledger owns how client search calls and outputs pair;
+  replays search items or MCP approval items, since the ledger owns how client search
+  calls and outputs, and approval requests and answers, pair;
   tool search keeps only the rules it alone sees (item ids, hosted pairs, output status).
   Every call and call output must have a non-empty `call_id`, and each output must resolve
   an earlier call of the same item kind. As on `OpenAI` (the `call-ids` cassettes), a
@@ -1004,8 +1044,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   answered async calls and cut-off calls with the last output for each; after it go the async calls the request
   made that are still open. A call already stored keeps its place, so no item or `call_id`
   repeats. Multi-agent runs route outputs through the pending-call ledger, which knows only
-  the calls the gateway emitted, so there a further output for an async call the client
-  supplied itself is rejected, with or without compaction. An async call answered before the
+  the calls the gateway emitted and those still open when a single-agent history became a tree, so there a further
+  output for an async call the client supplied already answered is rejected, with or without compaction. An async call answered before the
   checkpoint returns to the model view when a further output for it arrives after the
   checkpoint.
   Gateway-executed built-in tool calls are resolved and
@@ -1377,6 +1417,7 @@ can start a new turn.
 When enabling multi-agent on a stored single-agent response or conversation,
 attributed input is processed together with the complete resolved history, so
 earlier user and assistant items remain available.
+A history without attributed items becomes the root's, and `register_open_calls` gives the root its open calls.
 There is no private replay envelope or mandatory compaction at the response boundary.
 Actual automatic per-agent compaction remains separate. Explicit stored parent IDs and
 conversations can still restore an internal tree; `store:false` leaves the new turn unstored.
@@ -1837,10 +1878,21 @@ The round decision remains in `engine.rs`, after gateway execution:
 
 | Decision | Condition and state transition |
 |---|---|
-| `RequiresClientAction` | At least one synchronous client-owned call exists. Any gateway calls from the mixed round have already executed; their internal calls/results are recorded before returning. |
+| `RequiresClientAction` | At least one synchronous client-owned call or `mcp_approval_request` exists. Any gateway calls from the mixed round have already executed; their internal calls/results are recorded before returning. |
 | `Done` | No gateway result and no client-owned call remains, or only async client calls remain on the last permitted round or after two consecutive async-only continuations. Finalize accumulated output and usage; a multi-agent turn finishes with the calls pending. |
 | `Continue` | Gateway calls ran, or the only client calls are async (`ClientCalls`), and round budget remains. Append the upstream output plus gateway results, set `tool_choice: auto`, and infer again; pending async calls stay in the input, and `tool/async_execution.rs` adds a note after each one in the upstream copy. |
 | `Incomplete` | Gateway calls ran on the tenth round. Record the final calls/results and return `status: incomplete` instead of leaving a dangling call. |
+
+A call to an MCP tool that needs approval becomes an `mcp_approval_request`, unless it was cut off, in one place, before
+the round looks for client-owned calls: `ToolRegistry::request_approvals`, right after `ensure_loaded_calls`. The next request answers it
+with an `mcp_approval_response`. History is the only approval state: `CallLedger` in `pending_calls.rs` tracks a request
+like a client-owned call, whether the items come from a stored response, a conversation or the request itself. It
+refuses a turn that does not answer every open request once, and rehydration keeps the approved requests whose call has
+not run on `RequestContext::approved_mcp_calls`. `AgentTurn::run_approved_calls` runs those before the first inference
+round, like any other gateway call, and their `mcp_call` items name the request in `approval_request_id`. Answering
+approvals preserves that turn's `tool_choice` for its first inference round: `none` forbids new calls while still
+allowing an approved call to run, and `required` still requires a new model call. The selector is relaxed only after
+an inference round continues into another round.
 
 `parallel_tool_calls` is an upstream model-generation preference, not a gateway
 scheduler switch. It is forwarded to vLLM for all supported declaration mixtures and

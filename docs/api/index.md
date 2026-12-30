@@ -271,6 +271,32 @@ without one.
 `defer_loading` and `description` as defaults; with `defer_loading = true`, a request that uses the server must declare
 hosted tool search or set `defer_loading: false`, and the defaults appear in the response's `tools` echo.
 
+#### MCP approval
+
+A call to an MCP tool that needs approval (`require_approval`, see the
+[configuration guide](../guides/configuration.md)) does not run. The response completes with an `mcp_approval_request`
+item holding the server, the tool and the arguments. Answer it in a later non-streaming request, with
+`previous_response_id` or in the same `conversation`:
+
+```json
+{
+  "model": "MODEL",
+  "previous_response_id": "resp_...",
+  "input": [{"type": "mcp_approval_response", "approval_request_id": "mcpr_...", "approve": true}]
+}
+```
+
+An approved call runs with the arguments of the stored request before the model continues, and counts toward
+`max_tool_calls`; its `mcp_call` item carries the `approval_request_id`. A refused call never runs, and the model
+reads the refusal with the optional `reason`.
+
+A turn answers every open request of the history it continues, each once: a request left open or answered twice
+returns `400`, as on OpenAI. Two turns that both continue the asking response are separate histories: each can approve
+the call, and each approval runs it. A `conversation` request must declare the MCP server again. With `store: false`,
+send the `mcp_approval_request` item back together with its answer. Streaming and `multi_agent` requests do not support
+approval yet: `require_approval: "always"` and an `mcp_approval_response` return `400` with
+`code: "unsupported_value"`, before history lookup or tool discovery.
+
 #### Multi-agent
 
 `multi_agent: {"enabled": true, "max_concurrent_subagents": 3}` makes the
@@ -292,8 +318,9 @@ as a message holding the text generated so far. The next turn needs no output fo
 except for a stored `tool_search_call` or `computer_call` without actions, which the next turn leaves out. OpenAI
 instead marks a cut-off `shell_call` as `completed` and rejects a next turn without its output.
 
-The gateway doesn't run a cut-off call to one of its own tools. A web search or MCP call is returned as `failed`, and
-a hosted `tool_search_call` as `completed` with no tools loaded.
+The gateway doesn't run a cut-off call to one of its own tools, or ask for its approval. A web search or MCP call is
+returned as `failed` (OpenAI returns an `mcp_call` as `incomplete`), and a hosted `tool_search_call` as `completed` with
+no tools loaded.
 
 #### Async client tools
 
@@ -336,7 +363,7 @@ compacts is stored with the summarized history, so its call is no longer reporte
 and a further output for that call reaches the model after the call. This holds over HTTP
 with `previous_response_id`, over a WebSocket session, and in multi-agent runs for calls the
 gateway emitted; in multi-agent mode, a further output for an async call that the client
-supplied in its own input is rejected with `400`. If the model
+supplied already answered in its own input is rejected with `400`. If the model
 keeps calling async tools instead of answering, the gateway stops after two such rounds in a
 row.
 

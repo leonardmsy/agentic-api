@@ -33,7 +33,11 @@ impl InputItem {
             Self::ShellCall(call) => call.status == Some(ShellCallStatus::Incomplete),
             Self::ComputerCall(call) => call.status == Some(ComputerCallStatus::Incomplete),
             Self::ToolSearchCall(call) => call.status == ToolSearchStatus::Incomplete,
-            Self::MultiAgentCall(_)
+            Self::CreateSubagentCall(_)
+            | Self::SendSubagentInputCall(_)
+            | Self::WaitForSubagentsCall(_)
+            | Self::InterruptSubagentCall(_)
+            | Self::MultiAgentCall(_)
             | Self::MultiAgentCallOutput(_)
             | Self::AgentMessage(_)
             | Self::Message(_)
@@ -50,7 +54,9 @@ impl InputItem {
             | Self::CompactionTrigger
             | Self::FileSearchCall(_)
             | Self::WebSearchCall(_)
-            | Self::McpCall(_) => false,
+            | Self::McpCall(_)
+            | Self::McpApprovalRequest(_)
+            | Self::McpApprovalResponse(_) => false,
         }
     }
 }
@@ -78,6 +84,11 @@ impl OutputItem {
             | Self::McpListTools(_)
             | Self::Reasoning(_)
             | Self::Compaction(_)
+            | Self::McpApprovalRequest(_)
+            | Self::CreateSubagentCall(_)
+            | Self::SendSubagentInputCall(_)
+            | Self::WaitForSubagentsCall(_)
+            | Self::InterruptSubagentCall(_)
             | Self::MultiAgentCall(_)
             | Self::MultiAgentCallOutput(_)
             | Self::AgentMessage(_)
