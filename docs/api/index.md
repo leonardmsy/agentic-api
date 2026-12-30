@@ -289,8 +289,8 @@ When the model server marks an output item `incomplete`, as vLLM does at `max_ou
 the item as `incomplete` with what arrived: the arguments of a `function_call`, the `input` of a `custom_tool_call`,
 the commands of a `shell_call` or the text of a message. In a non-streaming response, vLLM may report a cut-off call
 as a message holding the text generated so far. The next turn needs no output for a cut-off call. It accepts one,
-except for a `tool_search_call` or a `computer_call` without actions, which the next turn leaves out. OpenAI instead
-marks a cut-off `shell_call` as `completed` and rejects a next turn without its output.
+except for a stored `tool_search_call` or `computer_call` without actions, which the next turn leaves out. OpenAI
+instead marks a cut-off `shell_call` as `completed` and rejects a next turn without its output.
 
 #### Async client tools
 

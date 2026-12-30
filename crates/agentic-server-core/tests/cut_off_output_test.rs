@@ -1,7 +1,7 @@
 //! Output items the upstream's token limit cuts off: the client sees them incomplete, and the conversation goes on.
 use std::sync::Arc;
 
-use agentic_core::executor::{ExecuteRequest, ExecutionContext};
+use agentic_core::executor::{ExecuteRequest, ExecutionContext, RequestContext, UpstreamBody, decode_upstream};
 use agentic_core::tool::WebSearchHandler;
 use agentic_core::types::conversations::ConversationMetadata;
 use agentic_core::types::request_response::{RequestPayload, ResponsePayload};
@@ -19,7 +19,7 @@ struct CutOffCall {
     output: Value,
 }
 
-fn cut_off_calls() -> [CutOffCall; 8] {
+fn cut_off_calls() -> [CutOffCall; 9] {
     let write_file = json!({"type": "function", "name": "write_file", "parameters": {"type": "object"}});
     let shell = json!({"type": "shell", "environment": {"type": "local"}});
     let shell_output = json!({"type": "shell_call_output", "call_id": "call_1", "status": "incomplete", "output": [
@@ -64,6 +64,14 @@ fn cut_off_calls() -> [CutOffCall; 8] {
             upstream_arguments: r#"{"input":"Once \"upon\" a\nti\u00"#,
             public: json!({"type": "custom_tool_call", "id": "ctc_1", "call_id": "call_1", "name": "write_doc",
                 "input": "Once \"upon\" a\nti", "status": "incomplete"}),
+            output: json!({"type": "custom_tool_call_output", "call_id": "call_1", "output": "not run"}),
+        },
+        CutOffCall {
+            tool: json!({"type": "custom", "name": "write_doc"}),
+            upstream_name: "write_doc",
+            upstream_arguments: r#"{"input":"  "#,
+            public: json!({"type": "custom_tool_call", "id": "ctc_1", "call_id": "call_1", "name": "write_doc",
+                "input": "  ", "status": "incomplete"}),
             output: json!({"type": "custom_tool_call_output", "call_id": "call_1", "output": "not run"}),
         },
         CutOffCall {
@@ -146,6 +154,22 @@ fn request(stream: bool, tools: &Value) -> RequestPayload {
     .unwrap()
 }
 
+async fn replay(events: &[Value], tools: &Value) -> ResponsePayload {
+    let request = request(true, tools);
+    let context = RequestContext {
+        multi_agent_tree: None,
+        original_request: request.clone(),
+        enriched_request: request,
+        new_input_items: Vec::new(),
+        response_id: "resp_replayed".to_owned(),
+        conversation_id: None,
+        checkpoint: None,
+        continuation: None,
+    };
+    let sse: String = events.iter().map(|event| format!("data: {event}\n\n")).collect();
+    decode_upstream(context, UpstreamBody::Sse(&sse)).await.unwrap().0
+}
+
 fn output(response: &ResponsePayload) -> Value {
     serde_json::to_value(&response.output).unwrap()
 }
@@ -167,6 +191,11 @@ async fn a_cut_off_client_call_is_returned_with_what_arrived() {
                 let events = events.iter().filter(|event| event["type"] == kind);
                 events.map(|event| event[field].clone()).collect()
             };
+            assert_eq!(
+                output(&replay(&events, &json!([call.tool])).await),
+                json!([call.public]),
+                "{case}"
+            );
             let done = finished("response.output_item.done", "item");
             assert_eq!(done, json!([call.public]), "{case}");
             if let Some(input) = call.public.get("input") {

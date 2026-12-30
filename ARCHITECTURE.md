@@ -720,6 +720,8 @@ and cassette tooling. Keep Serde wire-format attributes on the owning type.
 the Codex model catalog, web-search providers, and file-search embeddings. It checks both `Content-Length`
 and bytes actually received. Callers own decoding and translate `BoundedBodyError::{TooLarge, Transport}`
 into their existing errors; inference retains its separate streaming framing and progress-timeout policy.
+`utils::partial_json` reads JSON text that may stop before its end. The stream translators and the custom and shell
+handlers share it.
 
 ### Prefer established Rust patterns
 
@@ -774,7 +776,7 @@ goes through it, so it lowers the public records the model never read (search it
   search/MCP calls, reasoning — plus the `ApplyDone` trait described below), `tools.rs`
   (the normalized `FunctionTool` and `ToolChoice`, distinct from tool *declarations*),
   `reasoning.rs` (typed reasoning content, summaries, item status, and bounded opaque
-  state), and `usage.rs` (token accounting structs). `ResponsesInput::model_input()` (through
+  state), `cut_off.rs` (which calls were cut off and whether a call's output is optional), and `usage.rs` (token accounting structs). `ResponsesInput::model_input()` (through
   `normalized_model_input`) is the final model-visibility boundary used by `RequestPayload::to_upstream_request`.
   `input/search_history.rs` pairs search items (a client item by its `call_id`, a hosted output with the oldest open
   hosted call, whose item id is the model's call id) and lowers them. Replayed `mcp_call`, `web_search_call` and
@@ -2557,7 +2559,8 @@ the operator enables it, and Eryx runtime readiness succeeds.
   derived from its parallel-safety declaration. A generic adapter checks the
   executor/parameter pair at construction and erases only that valid bound pair for
   heterogeneous registry storage. The scheduler therefore never handles untyped JSON
-  configuration or downcasts. Keeping ownership explicit avoids inferring execution
+  configuration or downcasts. `GatewayBinding::execute` fails a cut-off call without
+  running it. Keeping ownership explicit avoids inferring execution
   policy from whether a handler happens to be present.
 - **`registry.rs`** — `ToolRegistry`, a request-scoped map from model-visible tool name
   to `ToolEntry { tool_type, server_label, ownership }`. Its responsibility is to keep

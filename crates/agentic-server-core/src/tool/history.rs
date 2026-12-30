@@ -107,7 +107,7 @@ impl GatewayExecutor for HistoryHandler {
         _: &Self::ExecutionParams,
     ) -> Option<OutputItem> {
         let mut call = call.clone();
-        call.status = MessageStatus::Completed;
+        call.status = call.status.ended();
         Some(OutputItem::FunctionCall(call))
     }
 }
@@ -198,17 +198,19 @@ mod tests {
         assert!(upstream["tools"].is_null());
     }
 
+    fn list_params() -> (Arc<HistoryAccess>, HistoryOperation) {
+        let access = HistoryAccess {
+            tenant: "owner".into(),
+            session: "sess_reader".into(),
+            stores: BTreeSet::from(["histstore_one".into()]),
+        };
+        (Arc::new(access), HistoryOperation::List)
+    }
+
     #[test]
     fn history_preserves_the_calling_agent_and_call_identity() {
         let handler = HistoryHandler::new(Arc::new(AgentSessionHandler::new(AgentStore::disabled())));
-        let params = (
-            Arc::new(HistoryAccess {
-                tenant: "owner".into(),
-                session: "sess_reader".into(),
-                stores: BTreeSet::from(["histstore_one".into()]),
-            }),
-            HistoryOperation::List,
-        );
+        let params = list_params();
         let call = serde_json::from_value(json!({
             "id":"fc_lookup","call_id":"call_lookup","name":"history.list","arguments":"{}",
             "agent":{"agent_name":"/root/planner"},"status":"in_progress"
@@ -225,5 +227,18 @@ mod tests {
             assert_eq!(item.agent.unwrap().agent_name, "/root/planner");
             assert_eq!(item.call_id, "call_lookup");
         }
+    }
+
+    #[test]
+    fn a_cut_off_history_call_stays_incomplete() {
+        let handler = HistoryHandler::new(Arc::new(AgentSessionHandler::new(AgentStore::disabled())));
+        let params = list_params();
+        let call = serde_json::from_value(json!({
+            "id":"fc_lookup","call_id":"call_lookup","name":"history.list","arguments":"{}","status":"incomplete"
+        }))
+        .unwrap();
+        let result = ToolOutput::success("call_lookup", "{}");
+        let item = handler.public_output(&call, &result, GatewayCallStatus::Failed, &params);
+        assert!(matches!(item, Some(OutputItem::FunctionCall(call)) if call.status == MessageStatus::Incomplete));
     }
 }

@@ -111,7 +111,7 @@ impl CustomToolCallState {
         if self.item.input.is_empty() {
             self.item.input = self.input;
         }
-        self.item.status = Some(self.item.status.map_or(MessageStatus::Completed, MessageStatus::ended));
+        self.item.status = Some(self.item.status.unwrap_or(MessageStatus::Completed).ended());
         OutputItem::CustomToolCall(self.item)
     }
 }

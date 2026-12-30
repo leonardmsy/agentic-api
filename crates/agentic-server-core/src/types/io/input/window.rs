@@ -71,7 +71,7 @@ impl CompactionWindow {
         item: &InputItem,
         open: &HashSet<S>,
     ) -> bool {
-        self.retains_user_item(index, item) || (index < self.latest_index && retained_optional_call(item, open))
+        self.retains_user_item(index, item) || (index < self.latest_index && retained_optional_output_call(item, open))
     }
 }
 
@@ -142,7 +142,7 @@ pub(crate) fn expand_carried_windows<'a>(
     expanded
 }
 
-/// Call IDs of the async calls in `items` that ran and have no output in `items`.
+/// Call IDs of the async calls in `items` that were not cut off and have no output in `items`.
 #[must_use]
 pub(crate) fn open_async_call_ids<T: Borrow<InputItem>>(items: &[T]) -> HashSet<&str> {
     let mut open = HashSet::new();
@@ -162,7 +162,7 @@ pub(crate) fn open_async_call_ids<T: Borrow<InputItem>>(items: &[T]) -> HashSet<
 /// A summary cannot stand in for a call whose output may still arrive: the output must find
 /// its call. Such calls stay in the model context even though a checkpoint supersedes the
 /// items around them.
-pub(crate) fn retained_optional_call<S: Borrow<str> + Eq + Hash>(item: &InputItem, ids: &HashSet<S>) -> bool {
+pub(crate) fn retained_optional_output_call<S: Borrow<str> + Eq + Hash>(item: &InputItem, ids: &HashSet<S>) -> bool {
     item.output_is_optional() && item.call_id().is_some_and(|call_id| ids.contains(call_id))
 }
 
@@ -174,7 +174,7 @@ pub(crate) fn retained_optional_call<S: Borrow<str> + Eq + Hash>(item: &InputIte
 /// both, so repeated outputs do not accumulate across compactions. The model view hides these
 /// records unless the call is async and still open, or answered again after the checkpoint ([`model_items`]).
 #[must_use]
-pub(crate) fn optional_call_records(items: &[InputItem]) -> Vec<bool> {
+pub(crate) fn optional_output_records(items: &[InputItem]) -> Vec<bool> {
     let calls: HashSet<&str> = items
         .iter()
         .filter(|item| item.output_is_optional())
@@ -213,14 +213,14 @@ pub(crate) fn model_items<T: Borrow<InputItem>>(items: Vec<T>) -> impl Iterator<
 }
 
 /// The items of the latest compaction window, plus the call records from before it
-/// ([`optional_call_records`]). MCP discovery is summarized with the old window and must be performed again afterward.
+/// ([`optional_output_records`]). MCP discovery is summarized with the old window and must be performed again afterward.
 #[must_use]
 pub(crate) fn retain_window(history: Vec<InputItem>) -> Vec<InputItem> {
     let Some(window) = latest_compaction_window(&history) else {
         return history;
     };
     let retained: Vec<bool> = {
-        let records = optional_call_records(&history[..window.latest_index()]);
+        let records = optional_output_records(&history[..window.latest_index()]);
         history
             .iter()
             .enumerate()

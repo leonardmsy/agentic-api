@@ -318,7 +318,7 @@ impl GatewayExecutor for ToolSearchHandler {
     /// call, and the upstream projection shows the model its `tool_search` call and output. A call that was cut off
     /// loads nothing.
     fn plan_gateway_events(&self, call: &FunctionToolCall, params: &Self::ExecutionParams) -> GatewayToolEventPlan {
-        let tools = if call.cut_off_error().is_some() {
+        let tools = if call.is_cut_off() {
             Vec::new()
         } else {
             params.search_raw(&call.arguments)

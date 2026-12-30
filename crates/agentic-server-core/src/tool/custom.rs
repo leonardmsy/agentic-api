@@ -218,18 +218,20 @@ fn cut_off_input(arguments: &str) -> Option<String> {
     if let Some(input) = try_input_from_arguments(arguments) {
         return Some(input);
     }
-    let compact: String = arguments.split_whitespace().collect();
-    // vLLM's blocking response can report partial arguments as `{}`.
-    if compact == "{}" || r#"{"input":""#.starts_with(&compact) {
-        return Some(String::new());
-    }
     let encoded = match custom_input_start(arguments) {
         Some(start) => &arguments[start..],
+        None if stops_before_input(arguments) => "",
         None if stops_early(arguments) => arguments.strip_prefix('"')?,
         None => return None,
     };
     let input = decode_string_prefix(encoded).ok()?;
     Some(input.map_or_else(String::new, |(input, _)| input))
+}
+
+fn stops_before_input(arguments: &str) -> bool {
+    let compact: String = arguments.split_whitespace().collect();
+    // vLLM's blocking response can report partial arguments as `{}`.
+    compact == "{}" || r#"{"input":"#.starts_with(&compact)
 }
 
 /// Where the text of the `input` string starts in arguments that may stop early.
@@ -268,6 +270,8 @@ mod tests {
         for (arguments, input) in [
             ("{}", ""),
             (r#"{ "inp"#, ""),
+            (r#"{"input":""#, ""),
+            (r#"{"input":"  "#, "  "),
             (r#"{"input":"Once \"up\u00"#, "Once \"up"),
             (r#"{}{"input":"Once"#, "Once"),
             (r#""Once upon"#, "Once upon"),

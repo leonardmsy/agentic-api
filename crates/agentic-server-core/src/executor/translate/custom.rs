@@ -172,7 +172,7 @@ fn custom_done_frame(
     let item = OutputItem::CustomToolCall(CustomToolCall {
         agent: call.item.agent.clone(),
         id: state.public_item_id.clone(),
-        status: Some(call.item.status.ended()),
+        status: Some(call.item.status),
         call_id: call.item.call_id.clone(),
         input: state.emitted_input.clone(),
         name: call.item.name.clone(),

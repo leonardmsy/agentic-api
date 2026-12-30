@@ -19,8 +19,8 @@ pub use validation::InputValidationError;
 pub(crate) use validation::{FileReference, file_references};
 
 pub(crate) use window::{
-    expand_carried_windows, latest_compaction_window, model_items, open_async_call_ids, optional_call_records,
-    retain_window, retained_optional_call,
+    expand_carried_windows, latest_compaction_window, model_items, open_async_call_ids, optional_output_records,
+    retain_window, retained_optional_output_call,
 };
 
 pub use content::{InputContent, InputFileContent, InputImageContent, InputTextContent, RefusalContent, ResolvedFiles};

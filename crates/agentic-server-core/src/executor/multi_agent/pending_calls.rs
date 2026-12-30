@@ -68,8 +68,8 @@ enum Resolution {
     Pending,
     /// Accepted outputs not yet moved into canonical context, oldest first. Empty
     /// means every accepted output was transferred. The ownership record remains,
-    /// preventing duplicate acceptance for synchronous calls and ID reuse. An
-    /// call whose output is optional accepts further ones, as `OpenAI` does.
+    /// preventing duplicate acceptance for synchronous calls and ID reuse. A
+    /// call whose output is optional accepts further ones, as `OpenAI` does for async calls.
     Resolved {
         outputs: VecDeque<ClientToolOutput>,
     },

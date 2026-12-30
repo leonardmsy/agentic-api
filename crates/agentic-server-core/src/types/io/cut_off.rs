@@ -5,9 +5,14 @@ use crate::types::event::MessageStatus;
 use crate::types::tools::ToolSearchStatus;
 
 impl FunctionToolCall {
+    pub(crate) fn is_cut_off(&self) -> bool {
+        self.status == MessageStatus::Incomplete
+    }
+
     /// The error that answers a call the gateway would run, when the call was cut off and must not run.
     pub(crate) fn cut_off_error(&self) -> Option<&'static str> {
-        (self.status == MessageStatus::Incomplete).then_some("the call was cut off before its arguments were complete")
+        self.is_cut_off()
+            .then_some("the call was cut off before its arguments were complete")
     }
 }
 
@@ -59,7 +64,7 @@ impl OutputItem {
 
     fn is_cut_off_call(&self) -> bool {
         match self {
-            Self::FunctionCall(call) => call.status == MessageStatus::Incomplete,
+            Self::FunctionCall(call) => call.is_cut_off(),
             Self::CustomToolCall(call) => call.status == Some(MessageStatus::Incomplete),
             Self::ShellCall(call) => call.status == Some(ShellCallStatus::Incomplete),
             Self::ComputerCall(call) => call.status == Some(ComputerCallStatus::Incomplete),

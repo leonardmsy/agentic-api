@@ -170,8 +170,8 @@ impl CallLedger {
         Ok(ledger)
     }
 
-    /// Whether a call that needs an output is left without one, which the client must answer before the conversation can
-    /// continue. Calls whose output is optional do not count.
+    /// Whether a call that needs an output is left without one, which the client must answer before the conversation
+    /// can continue. Calls whose output is optional do not count.
     pub(super) fn awaits_output(&self) -> bool {
         self.unresolved_required > 0
     }
@@ -193,7 +193,7 @@ impl CallLedger {
 
     /// Largest prefix whose calls all have the outputs they need inside it.
     /// Pending calls whose output is optional do not end the prefix; see
-    /// [`optional_call_records`](crate::types::io::input::optional_call_records).
+    /// [`optional_output_records`](crate::types::io::input::optional_output_records).
     pub(super) fn resolved_prefix_len(&self) -> usize {
         self.resolved_prefix
     }
@@ -281,7 +281,7 @@ mod tests {
     use std::collections::{HashMap, HashSet};
 
     use super::*;
-    use crate::types::io::input::{open_async_call_ids, optional_call_records};
+    use crate::types::io::input::{open_async_call_ids, optional_output_records};
 
     fn pending_calls(items: &[InputItem]) -> ExecutorResult<Vec<PendingCall>> {
         CallLedger::scan(items).map(|ledger| ledger.pending().collect())
@@ -848,7 +848,7 @@ mod tests {
             HashSet::from(["call_open", "call_custom_open"])
         );
         assert_eq!(
-            optional_call_records(&prefix),
+            optional_output_records(&prefix),
             [true, true, false, true, false, false, true],
             "only the last output of the answered call is kept"
         );

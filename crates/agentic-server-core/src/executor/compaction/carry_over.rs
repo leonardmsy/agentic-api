@@ -5,7 +5,7 @@ use std::borrow::Borrow;
 use std::collections::HashSet;
 
 use crate::types::io::InputItem;
-use crate::types::io::input::{open_async_call_ids, optional_call_records, retained_optional_call};
+use crate::types::io::input::{open_async_call_ids, optional_output_records, retained_optional_output_call};
 
 /// What a compaction must keep from the items it summarizes, selected once from borrowed histories.
 ///
@@ -35,12 +35,12 @@ impl CompactionCarryOver {
             .collect();
         let own_calls: HashSet<_> = own_items.iter().filter_map(InputItem::call_id).collect();
         // Reuse the retained-history rule for these calls and their last outputs.
-        let mut records = optional_call_records(&own_items);
+        let mut records = optional_output_records(&own_items);
         for (item, record) in own_items.iter().zip(&mut records) {
             let late = item
                 .output_call_id()
                 .is_some_and(|call_id| !own_calls.contains(call_id));
-            *record = late || (*record && !retained_optional_call(item, &open));
+            *record = late || (*record && !retained_optional_output_call(item, &open));
         }
         let mut carry = Self {
             open_calls: Self::open_calls_in(&compacted_items, &open),
@@ -50,7 +50,7 @@ impl CompactionCarryOver {
         for (item, record) in own_items.into_iter().zip(records) {
             if record {
                 carry.before.push(item);
-            } else if retained_optional_call(&item, &open) {
+            } else if retained_optional_output_call(&item, &open) {
                 carry.after.push(item);
             }
         }
@@ -67,7 +67,7 @@ impl CompactionCarryOver {
         compacted_items
             .iter()
             .map(Borrow::borrow)
-            .filter(|item| retained_optional_call(item, open))
+            .filter(|item| retained_optional_output_call(item, open))
             .cloned()
             .collect()
     }
