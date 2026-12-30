@@ -5,6 +5,7 @@
 //! after scanning a full item sequence is, by construction, something the
 //! *client* owed a resolution for.
 //!
+//! A call that was cut off (`status: incomplete`) needs no output, but accepts one.
 //! An async call (`async: true` on its call item) may stay unresolved across
 //! requests, and later outputs for it are accepted again, as `OpenAI` does. Its
 //! marker is read from the call item, so re-declaring the tool without `async`
@@ -35,8 +36,8 @@ pub(super) struct PendingCall {
     pub(super) kind: ClientCallKind,
     function_name: Option<String>,
     namespaced: bool,
-    /// The call is async: the conversation may continue without its output.
-    pub(super) async_execution: bool,
+    /// The conversation may continue without the output (see [`InputItem::output_is_optional`]).
+    pub(super) output_optional: bool,
 }
 
 impl PendingCall {
@@ -92,7 +93,7 @@ struct CallRecord<'a> {
     kind: ClientCallKind,
     function_name: Option<String>,
     namespaced: bool,
-    async_execution: bool,
+    output_optional: bool,
     resolved: bool,
     /// The approval request, until its call has run.
     approval_request: Option<&'a McpApprovalRequest>,
@@ -104,7 +105,7 @@ struct CallRecord<'a> {
 #[derive(Debug, Default)]
 pub(super) struct CallLedger<'a> {
     calls: IndexMap<ClientCallId, CallRecord<'a>>,
-    unresolved_sync: usize,
+    unresolved_required: usize,
     resolved_prefix: usize,
     /// The first approval answer that names no earlier request.
     unmatched_approval: Option<&'a str>,
@@ -119,18 +120,19 @@ impl<'a> CallLedger<'a> {
     pub(super) fn scan(items: &'a [InputItem]) -> ExecutorResult<Self> {
         let mut ledger = Self::default();
         for (index, item) in items.iter().enumerate() {
+            let output_optional = item.output_is_optional();
             match item {
                 InputItem::FunctionCall(call) => {
                     ledger.add_call(
                         &call.call_id,
                         ClientCallKind::Function,
-                        call.async_execution,
+                        output_optional,
                         Some(&call.name),
                         call.namespace.is_some(),
                     )?;
                 }
                 InputItem::CustomToolCall(call) => {
-                    ledger.add_call(&call.call_id, ClientCallKind::Custom, call.async_execution, None, false)?;
+                    ledger.add_call(&call.call_id, ClientCallKind::Custom, output_optional, None, false)?;
                 }
                 InputItem::FunctionCallOutput(output) => {
                     ledger.resolve_call(&output.call_id, ClientCallKind::Function)?;
@@ -139,13 +141,13 @@ impl<'a> CallLedger<'a> {
                     ledger.resolve_call(&output.call_id, ClientCallKind::Custom)?;
                 }
                 InputItem::ShellCall(call) => {
-                    ledger.add_call(&call.call_id, ClientCallKind::Shell, false, None, false)?;
+                    ledger.add_call(&call.call_id, ClientCallKind::Shell, output_optional, None, false)?;
                 }
                 InputItem::ShellCallOutput(output) => ledger.resolve_call(&output.call_id, ClientCallKind::Shell)?,
                 // Nothing to run, so nothing to answer.
                 InputItem::ComputerCall(call) if call.lacks_actions() => {}
                 InputItem::ComputerCall(call) => {
-                    ledger.add_call(&call.call_id, ClientCallKind::Computer, false, None, false)?;
+                    ledger.add_call(&call.call_id, ClientCallKind::Computer, output_optional, None, false)?;
                 }
                 InputItem::ComputerCallOutput(output) => {
                     ledger.resolve_call(&output.call_id, ClientCallKind::Computer)?;
@@ -153,7 +155,7 @@ impl<'a> CallLedger<'a> {
                 // A hosted search (no call id) is resolved by the gateway, not the client.
                 InputItem::ToolSearchCall(call) => {
                     if let Some(call_id) = call.call_id.as_deref() {
-                        ledger.add_call(call_id, ClientCallKind::ToolSearch, false, None, false)?;
+                        ledger.add_call(call_id, ClientCallKind::ToolSearch, output_optional, None, false)?;
                     }
                 }
                 InputItem::ToolSearchOutput(output) => {
@@ -194,27 +196,27 @@ impl<'a> CallLedger<'a> {
                 | InputItem::FileSearchCall(_)
                 | InputItem::WebSearchCall(_) => {}
             }
-            if ledger.unresolved_sync == 0 {
+            if ledger.unresolved_required == 0 {
                 ledger.resolved_prefix = index + 1;
             }
         }
         Ok(ledger)
     }
 
-    /// Whether a synchronous call or an approval request is left for the client to answer before the conversation can
-    /// continue. Pending async calls do not count.
+    /// Whether a call that needs an output, or an approval request, is left for the client to answer before the
+    /// conversation can continue. Calls whose output is optional do not count.
     pub(super) fn awaits_output(&self) -> bool {
-        self.unresolved_sync > 0
+        self.unresolved_required > 0
     }
 
-    /// Refuses a sequence whose synchronous call has no output yet, naming the first such call. If that is an approval
+    /// Refuses a sequence with a call that still needs an output, naming the first such call. If that is an approval
     /// request, the error names every open one. An answer to a request the sequence does not hold is refused after
     /// those: as on `OpenAI`, an answer meant for another history is told which request of this one it left open.
     pub(super) fn require_answered(&self) -> ExecutorResult<()> {
         let open = || {
             self.calls
                 .iter()
-                .filter(|(_, record)| !record.resolved && !record.async_execution)
+                .filter(|(_, record)| !record.resolved && !record.output_optional)
         };
         match open().next() {
             Some((_, record)) if record.kind == ClientCallKind::McpApproval => {
@@ -246,8 +248,9 @@ impl<'a> CallLedger<'a> {
             .collect()
     }
 
-    /// Largest prefix whose synchronous calls all have matching outputs inside it.
-    /// Pending async calls do not end the prefix; see [`open_async_calls`](crate::types::io::input::open_async_calls).
+    /// Largest prefix whose calls all have the outputs they need inside it.
+    /// Pending calls whose output is optional do not end the prefix; see
+    /// [`optional_output_records`](crate::types::io::input::optional_output_records).
     pub(super) fn resolved_prefix_len(&self) -> usize {
         self.resolved_prefix
     }
@@ -262,7 +265,7 @@ impl<'a> CallLedger<'a> {
                 kind: record.kind,
                 function_name: record.function_name,
                 namespaced: record.namespaced,
-                async_execution: record.async_execution,
+                output_optional: record.output_optional,
             })
     }
 
@@ -271,7 +274,7 @@ impl<'a> CallLedger<'a> {
         &mut self,
         call_id: &str,
         kind: ClientCallKind,
-        async_execution: bool,
+        output_optional: bool,
         function_name: Option<&str>,
         namespaced: bool,
     ) -> ExecutorResult<Option<&mut CallRecord<'a>>> {
@@ -284,14 +287,14 @@ impl<'a> CallLedger<'a> {
         let Entry::Vacant(entry) = self.calls.entry(call_id) else {
             return Ok(None);
         };
-        if !async_execution {
-            self.unresolved_sync += 1;
+        if !output_optional {
+            self.unresolved_required += 1;
         }
         Ok(Some(entry.insert(CallRecord {
             kind,
             function_name: function_name.map(str::to_owned),
             namespaced,
-            async_execution,
+            output_optional,
             resolved: false,
             approval_request: None,
             approved_at: None,
@@ -314,7 +317,7 @@ impl<'a> CallLedger<'a> {
         }
         record.resolved = true;
         record.approved_at = answer.approve.then_some(index);
-        self.unresolved_sync -= 1;
+        self.unresolved_required -= 1;
         Ok(())
     }
 
@@ -341,8 +344,8 @@ impl<'a> CallLedger<'a> {
         // OpenAI accepts repeated and conflicting outputs for a call.
         if !record.resolved {
             record.resolved = true;
-            if !record.async_execution {
-                self.unresolved_sync -= 1;
+            if !record.output_optional {
+                self.unresolved_required -= 1;
             }
         }
         Ok(())
@@ -354,7 +357,7 @@ mod tests {
     use std::collections::{HashMap, HashSet};
 
     use super::*;
-    use crate::types::io::input::{async_records, open_async_call_ids};
+    use crate::types::io::input::{open_async_call_ids, optional_output_records};
 
     fn pending_calls(items: &[InputItem]) -> ExecutorResult<Vec<PendingCall>> {
         CallLedger::scan(items).map(|ledger| ledger.pending().collect())
@@ -622,7 +625,7 @@ mod tests {
     #[test]
     fn steering_conversion_returns_a_function_call_without_its_name_unchanged() {
         let rejected = PendingCall {
-            async_execution: false,
+            output_optional: false,
             call_id: ClientCallId::try_from("missing-name".to_owned()).unwrap(),
             kind: ClientCallKind::Function,
             function_name: None,
@@ -819,7 +822,7 @@ mod tests {
         let items = vec![async_function_call("call_async"), async_custom_tool_call("call_custom")];
         let pending = pending_calls(&items).unwrap();
         assert_eq!(pending.len(), 2);
-        assert!(pending.iter().all(|call| call.async_execution));
+        assert!(pending.iter().all(|call| call.output_optional));
         let ledger = CallLedger::scan(&items).unwrap();
         assert!(!ledger.awaits_output());
         ledger.require_answered().unwrap();
@@ -906,7 +909,7 @@ mod tests {
     /// Compaction keeps every async call and the last output that answers it; the open ones are
     /// those without an output in the prefix.
     #[test]
-    fn async_records_and_open_calls_in_a_prefix() {
+    fn call_records_and_open_calls_in_a_prefix() {
         let prefix = vec![
             async_function_call("call_open"),
             async_function_call("call_answered"),
@@ -921,7 +924,7 @@ mod tests {
             HashSet::from(["call_open", "call_custom_open"])
         );
         assert_eq!(
-            async_records(&prefix),
+            optional_output_records(&prefix),
             [true, true, false, true, false, false, true],
             "only the last output of the answered call is kept"
         );
