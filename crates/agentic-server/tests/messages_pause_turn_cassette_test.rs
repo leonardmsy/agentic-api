@@ -26,15 +26,25 @@ struct Replay {
     requests: Arc<Mutex<Vec<Value>>>,
 }
 
+fn load(recording: &str) -> Vec<Value> {
+    let text = std::fs::read_to_string(format!("{CASSETTES}/messages-pause-turn-{recording}.yaml")).unwrap();
+    let mut cassette: Value = serde_yaml::from_str(&text).unwrap();
+    serde_json::from_value(cassette["turns"].take()).unwrap()
+}
+
+fn sse(lines: &Value) -> Option<String> {
+    let lines = lines.as_array()?;
+    Some(lines.iter().map(|line| line.as_str().unwrap()).collect())
+}
+
 async fn infer(State(state): State<Replay>, Json(request): Json<Value>) -> Response {
     let mut requests = state.requests.lock().await;
     let response = &state.turns[requests.len()]["response"];
     requests.push(request);
-    let Some(lines) = response["sse"].as_array() else {
-        return Json(response["body"].clone()).into_response();
-    };
-    let body: String = lines.iter().map(|line| line.as_str().unwrap()).collect();
-    ([("content-type", "text/event-stream")], body).into_response()
+    match sse(&response["sse"]) {
+        Some(body) => ([("content-type", "text/event-stream")], body).into_response(),
+        None => Json(response["body"].clone()).into_response(),
+    }
 }
 
 async fn search(State(state): State<Replay>, Query(query): Query<HashMap<String, String>>) -> Json<Value> {
@@ -55,13 +65,16 @@ fn stop_reason(body: &str, stream: bool) -> Value {
         .clone()
 }
 
+fn count(content: &Value, kind: &str) -> usize {
+    let blocks = content.as_array().unwrap();
+    blocks.iter().filter(|block| block["type"] == kind).count()
+}
+
 async fn replay(stream: bool) {
     let suffix = if stream { "streaming" } else { "nonstreaming" };
-    let recording = format!("{CASSETTES}/messages-pause-turn-Qwen-Qwen3-30B-A3B-GPTQ-Int4-{suffix}.yaml");
-    let cassette: Value = serde_yml::from_str(&std::fs::read_to_string(recording).unwrap()).unwrap();
     let clues = std::fs::read_to_string(format!("{CASSETTES}/clues.json")).unwrap();
     let upstream = Replay {
-        turns: Arc::new(cassette["turns"].as_array().unwrap().clone()),
+        turns: Arc::new(load(&format!("Qwen-Qwen3-30B-A3B-GPTQ-Int4-{suffix}"))),
         clues: Arc::new(serde_json::from_str(&clues).unwrap()),
         requests: Arc::default(),
     };
@@ -101,12 +114,9 @@ async fn replay(stream: bool) {
         contents.push(content);
     }
 
-    let searches = |content: &Value| {
-        let blocks = content.as_array().unwrap();
-        blocks.iter().filter(|block| block["type"] == "server_tool_use").count()
-    };
-    assert_eq!(searches(&contents[0]), 10);
-    assert_eq!(searches(&contents[0]) + searches(&contents[1]), upstream.clues.len());
+    assert_eq!(count(&contents[0], "server_tool_use"), 10);
+    assert_eq!(count(&contents[0], "web_search_tool_result"), 10);
+    assert_eq!(count(&contents[1], "server_tool_use"), upstream.clues.len() - 10);
     assert!(contents[1].to_string().contains("TREASURE_PROOF_雪"));
     let requests = upstream.requests.lock().await;
     assert_eq!(
@@ -126,4 +136,33 @@ async fn recorded_paused_turn_continues_over_json() {
 #[tokio::test]
 async fn recorded_paused_turn_continues_over_sse() {
     replay(true).await;
+}
+
+/// Anthropic also pauses after ten searches and takes the content back unchanged. Its content ends
+/// with the next call, which the continuation runs first; the gateway's ends with the last result.
+#[test]
+fn recorded_anthropic_turn_pauses_after_ten_searches() {
+    for (suffix, stream) in [("nonstreaming", false), ("streaming", true)] {
+        let turns = load(&format!("anthropic-{suffix}"));
+        let bodies: Vec<_> = turns
+            .iter()
+            .map(|turn| sse(&turn["response"]["sse"]).unwrap_or_else(|| turn["response"]["body"].to_string()))
+            .collect();
+        let [paused, finished] = &bodies[..] else {
+            panic!("one pause and its continuation");
+        };
+        assert_eq!(stop_reason(paused, stream), "pause_turn");
+        assert_eq!(stop_reason(finished, stream), "end_turn");
+
+        let content = common::assembled_messages_content(paused, stream);
+        assert_eq!(count(&content, "web_search_tool_result"), 10);
+        let pending = content.as_array().unwrap().last().unwrap();
+        assert_eq!(pending["type"], "server_tool_use");
+        let resumed = common::assembled_messages_content(finished, stream);
+        assert_eq!(resumed[0]["tool_use_id"], pending["id"]);
+
+        let sent_back = turns[1]["request"]["body"]["messages"].as_array().unwrap();
+        assert_eq!(sent_back.len(), 2, "no new user message");
+        assert_eq!(sent_back[1], json!({"role":"assistant","content":content}));
+    }
 }
