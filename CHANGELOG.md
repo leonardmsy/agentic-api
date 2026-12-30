@@ -90,7 +90,7 @@ All notable changes to Agentic API are documented here.
 - Output cut off by the token limit is returned as `incomplete` with what arrived, when the model server marks it so,
   as vLLM does. It used to be dropped from a JSON response; a stream called it `completed` or ended in an error. The
   next turn needs no output for a cut-off call, but accepts one. A cut-off web search, MCP or multi-agent call fails
-  instead of running, and a cut-off hosted tool search loads nothing (#709).
+  instead of running, and a cut-off hosted tool search loads nothing (#713).
 
 ## [0.11.0] - 2026-12-04
 

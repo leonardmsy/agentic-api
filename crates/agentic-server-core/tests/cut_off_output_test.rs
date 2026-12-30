@@ -182,8 +182,11 @@ async fn replay(events: &[Value], tools: &Value) -> ResponsePayload {
         checkpoint: None,
         continuation: None,
     };
-    let sse: String = events.iter().map(|event| format!("data: {event}\n\n")).collect();
-    decode_upstream(context, UpstreamBody::Sse(&sse)).await.unwrap().0
+    let sse: Vec<_> = events.iter().map(|event| format!("data: {event}\n\n")).collect();
+    decode_upstream(context, UpstreamBody::Sse(&sse.concat()))
+        .await
+        .unwrap()
+        .0
 }
 
 fn output(response: &ResponsePayload) -> Value {
