@@ -74,6 +74,7 @@ impl ToolTranslator for ToolSearchTranslator {
             ToolEvent::Done(original) => {
                 ensure_function_call_size(call.arguments())?;
                 if call.item.is_cut_off() {
+                    // `state` stays, so a cut-off search inside a completed response is still refused.
                     let public = tool_search::incomplete_public_call(call.item)?;
                     let frame = tool_search_frame(SSEEventType::OutputItemDone, call.output_index, &public)?;
                     return Ok(vec![frame]);

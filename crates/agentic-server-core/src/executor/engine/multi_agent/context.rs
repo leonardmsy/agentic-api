@@ -114,7 +114,7 @@ impl RestoredAgents {
             .iter()
             .map(|output| output.call_id().to_owned())
             .collect::<Vec<_>>();
-        // Pending async calls may stay unanswered; their outputs can arrive in a later request.
+        // Pending calls whose output is optional may stay unanswered; their outputs can arrive in a later request.
         // Missing and unknown outputs use the same errors as a single-agent continuation.
         if let Some(call) = self
             .pending
@@ -142,7 +142,7 @@ impl RestoredAgents {
                 .pending
                 .take_accepted(&id)
                 .expect("accepted output retained until transfer");
-            // A late async output is new information for the root, like a new message. An idle
+            // A late optional output is new information for the root, like a new message. An idle
             // subagent reads its late output in a turn the run starts (`resume_unread_agents`).
             resume_root |= routed.owner.output_optional && routed.owner.agent_turn.agent.is_root();
             let key = routed.owner.agent_turn;

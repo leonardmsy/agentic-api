@@ -113,8 +113,9 @@ pub(super) struct CallLedger<'a> {
 
 impl<'a> CallLedger<'a> {
     /// Scans `items` in order. Calls and outputs must have non-empty IDs, and an output must match an earlier call of
-    /// the same kind. As on `OpenAI`, a `call_id` may repeat: a repeated call adds nothing, a call is answered once any
-    /// output for its `call_id` follows it, and further outputs are accepted. An approval request takes one answer.
+    /// the same kind. As on `OpenAI`, a `call_id` may repeat: a repeated call adds nothing, except that one
+    /// needing an output makes an open call with an optional output need it too. A call is answered once any output for
+    /// its `call_id` follows it, and further outputs are accepted. An approval request takes one answer.
     /// Namespace member calls are represented as `InputItem::FunctionCall`, so they're covered by the plain function
     /// check.
     pub(super) fn scan(items: &'a [InputItem]) -> ExecutorResult<Self> {
@@ -284,8 +285,16 @@ impl<'a> CallLedger<'a> {
                 kind.call_item_name()
             )));
         };
-        let Entry::Vacant(entry) = self.calls.entry(call_id) else {
-            return Ok(None);
+        let entry = match self.calls.entry(call_id) {
+            Entry::Vacant(entry) => entry,
+            Entry::Occupied(mut entry) => {
+                let record = entry.get_mut();
+                if record.output_optional && !record.resolved && !output_optional {
+                    record.output_optional = false;
+                    self.unresolved_required += 1;
+                }
+                return Ok(None);
+            }
         };
         if !output_optional {
             self.unresolved_required += 1;
@@ -777,6 +786,28 @@ mod tests {
             assert!(!ledger.awaits_output());
             ledger.require_answered().unwrap();
         }
+    }
+
+    #[test]
+    fn a_finished_call_that_reuses_a_cut_off_call_id_needs_its_output() {
+        let mut items = vec![
+            serde_json::from_value(serde_json::json!({
+                "type": "function_call", "call_id": "call_1", "name": "poll", "arguments": "{", "status": "incomplete"
+            }))
+            .unwrap(),
+            function_call("call_1"),
+        ];
+        let ledger = CallLedger::scan(&items).unwrap();
+        assert_eq!(ledger.resolved_prefix_len(), 1);
+        assert!(matches!(
+            ledger.require_answered(),
+            Err(ExecutorError::Tool(ToolError::MissingOutput { call_id })) if call_id == "call_1"
+        ));
+
+        items.push(function_call_output("call_1"));
+        let ledger = CallLedger::scan(&items).unwrap();
+        assert_eq!(ledger.resolved_prefix_len(), 3);
+        ledger.require_answered().unwrap();
     }
 
     #[test]

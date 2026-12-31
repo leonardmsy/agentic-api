@@ -68,7 +68,7 @@ impl ToolTranslator for ShellTranslator {
                     ToolEvent::Delta(_) => incremental_shell_commands(state, call.arguments()),
                     // Only the finished item says whether arguments that don't parse were cut off.
                     ToolEvent::ArgumentsDone(_)
-                        if ShellHandler::action(call.arguments(), MessageStatus::Completed).is_err() =>
+                        if ShellHandler::action(call.arguments(), call.item.status).is_err() =>
                     {
                         Ok(Vec::new())
                     }

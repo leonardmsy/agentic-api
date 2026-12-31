@@ -599,6 +599,7 @@ async fn a_cut_off_hosted_tool_search_loads_nothing() {
             let fixture = support::TestFixture::new_with_responses(vec![response]).await;
             let (response, _) = support::run_to_end(request(stream, &tools), &fixture.exec_ctx).await;
             let output = output(&response);
+            assert_eq!(output[0]["status"], "completed", "stream {stream}: {output}");
             assert_eq!(output[1]["type"], "tool_search_output", "stream {stream}: {output}");
             assert_eq!(output[1]["tools"], json!([]), "stream {stream}: {output}");
         }

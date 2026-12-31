@@ -1029,7 +1029,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   tool search keeps only the rules it alone sees (item ids, hosted pairs, output status).
   Every call and call output must have a non-empty `call_id`, and each output must resolve
   an earlier call of the same item kind. As on `OpenAI` (the `call-ids` cassettes), a
-  `call_id` may repeat: a repeated call adds nothing, a call is answered once any output for
+  `call_id` may repeat: a repeated call adds nothing, except that one needing an output makes an open
+  call with an optional output need it too. A call is answered once any output for
   its `call_id` follows it, and further outputs are accepted. An output whose `call_id`
   matches no call is rejected with the `OpenAI` unknown-call error; a function/custom kind
   mismatch is an invalid request. Valid unresolved calls remain ordered by their original emission,
@@ -1071,7 +1072,8 @@ call inference, run the tool loop, persist. `agentic-server` never reaches past 
   Transport splits `data: ...` lines and stops at `[DONE]`; events own semantic parsing.
   The shared client built by `ExecutionContext::from_config` has a 10-second connect
   timeout. Streaming header waits and body reads use the existing progress window;
-  JSON uses zero (no timeout), and there is no total inference deadline. Progress means
+  JSON uses zero (no timeout) unless `upstream_json_timeout_seconds` sets a
+  per-round bound, and there is no total deadline across rounds. Progress means
   wire bytes, not semantic tokens. Body byte ceilings remain enforced. See the
   [configuration guide](docs/guides/configuration.md#typed-upstream-timeouts) for the security tradeoff.
 - **`inference/direct/`** — the injected runtime boundary, attempt identity,
@@ -1659,7 +1661,8 @@ This is the reverse side of upstream canonicalization. The model emits the canon
 public Responses wire item and its SSE lifecycle (`output_item.added`, type-specific
 delta/done events, and `output_item.done`). The ordinary function translator preserves
 the function-call shape; custom, namespace, and tool-search translators restore their
-specific public forms.
+specific public forms. Custom, shell and tool-search arguments that don't parse at `arguments.done` wait for
+`output_item.done`, whose status says whether the call was cut off or malformed.
 
 The private `HasTranslator` association lives in the executor so tool handlers do not
 depend on SSE or executor types. `TranslationContext` is an owned snapshot of the
@@ -2365,7 +2368,8 @@ What a continuation sees, and therefore what each turn's list holds, follows Ope
   compaction. Automatic compaction and `compaction_trigger` carry their retained user messages, including media,
   inside the compaction item; standalone `/v1/responses/compact` stores the window it built. Open async calls are not
   part of the item: automatic compaction keeps them as separate items next to it, and the standalone window returns
-  them in their public form, so replaying the compaction item alone does not restore pending call IDs. A compacting turn keeps its own original input. Multi-agent continuations keep their full public history,
+  them in their public form. An unanswered cut-off call is in neither, so replaying the compaction
+  item alone does not restore pending call IDs. A compacting turn keeps its own original input. Multi-agent continuations keep their full public history,
   with the agent tree in `responses.metadata`.
 - **Compaction sent back as input.** `InOutItem::filter_for_compaction` decides what a turn stores of a request that
   carries a compaction. One from an unstored turn is used for that turn only: it and the items before it are not
