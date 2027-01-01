@@ -13,9 +13,15 @@ All notable changes to Agentic API are documented here.
   response storage or after those responses expire.
 - A response to a request with `top_logprobs: -1`, which vLLM accepts, is stored with `-1`, where it used to hold `0`
   (#434). An earlier version cannot read that value, so the same rollback condition applies to those responses.
+- `agentic_core`'s `ResponsesConfig` gains `upstream_json_timeout`; struct literals must set it or use
+  `..ResponsesConfig::default()`.
 
 ### Added
 
+- Agents API memory stores and notes: `/v1/agents/memory_stores` creates, lists, retrieves and updates stores, and
+  `/v1/agents/memory_stores/{id}/notes` keeps their notes with revisions and conflict handling (#689). Sessions accept
+  the `memory` tool, which searches, lists, reads and writes the notes of one store. Migration 0017
+  admits the stores to `agent_sessions` as a third record type and the notes to `items`.
 - Added SearchApi as a selectable `web_search` provider with `AGENTIC_WEB_SEARCH_PROVIDER=searchapi` and
   `SEARCHAPI_API_KEY`. SearchApi returns Google results through its REST API. `language` maps to Google's `hl` plus
   the `lr=lang_xx` result-language restrict where Google supports one; recency-filtered responses can carry opaque
@@ -23,11 +29,22 @@ All notable changes to Agentic API are documented here.
   drops when that field is missing.
 - Native Responses inference supports vLLM stop strings, stop token IDs, and including the matched delimiter in output.
 - Native Responses inference supports `presence_penalty` and `frequency_penalty`, which it used to reject (#434).
+- `[responses] upstream_json_timeout_seconds` (`AGENTIC_UPSTREAM_JSON_TIMEOUT_SECONDS`) puts an opt-in limit on one
+  non-streaming upstream round. The send, headers and body share one deadline. A round still waiting for headers or a
+  successful body fails with `LLM timeout` (`504` on a non-streaming request); an upstream error status keeps its
+  status with an empty body. The default, 0, keeps today's unbounded behavior (#654).
 - Responses accepts the client-executed `computer` tool (#676). The model receives a `computer` function, its call is
   returned as a `computer_call`, and the client answers with a `computer_call_output` screenshot. `tool_choice` and
   `allowed_tools` accept `{"type":"computer"}`. `multi_agent` requests reject the tool. In `agentic_core`,
   `ResponsesTool`, `ToolDeclaration`, `ToolType`, `ToolChoice`, `BuiltInTool`, `InputItem` and `OutputItem` gain
   variants for it.
+- Non-streaming Responses requests support MCP approval (#668). A call to a tool that `require_approval` gates ends the
+  response with an `mcp_approval_request`; an `mcp_approval_response` in a later request, sent with
+  `previous_response_id` or in the same `conversation`, runs the call or tells the model it was refused.
+  `require_approval: "always"` and tools listed under both `always` and `never` are accepted. Streaming and
+  `multi_agent` requests still return `400` for a gated tool. In `agentic_core`, `InputItem`, `OutputItem`,
+  `ToolError`, `UnsupportedParameterError` and `ClientCallKind` gain variants, `RequestContext` gains
+  `approved_mcp_calls`, and `McpApprovalPolicyError` loses `ConflictingTool`.
 - `tool_choice` of type `mcp`, with or without `name`, and `allowed_tools` entries of type `mcp` are supported on
   Responses. The upstream receives the functions the server's discovered tools are offered as, and the response
   echoes the selector as sent. An undeclared server, or a single selector naming a tool the server does not offer,
@@ -61,6 +78,9 @@ All notable changes to Agentic API are documented here.
   API default for such a value, so remove that field.
 - `presence_penalty` and `frequency_penalty` are typed fields of `RequestPayload` and `UpstreamRequest`, no longer
   entries in `extra` (#434). The gateway now rejects a value that is not a number or `null` with a `400`.
+- `agentic_core`: `McpClientPool` is removed (#712). Use `McpClient::connect` or `McpClient::connect_stdio`, with
+  `with_trace_context_propagation` for a trusted server. `connect` accepts any host, so check a URL taken from a request
+  first.
 
 ### Fixed
 
@@ -83,6 +103,11 @@ All notable changes to Agentic API are documented here.
 - A call to a namespaced client function whose bare name matches a built-in or custom tool on the same request, such as
   `inventory.web_search` beside `web_search`, is returned to the client as its `function_call`. The gateway no longer
   runs it as the built-in tool or rewrites it as a `shell_call` or `custom_tool_call` (#676).
+- The gateway reconnects to a configured MCP server whose stdio process exits, or whose hostname moves to another
+  address once the old one stops accepting connections. Later calls used to fail until the gateway restarted. A call
+  that may already have reached the server is not repeated. The network connection to an HTTP MCP server now times out
+  after 10 seconds. A failed connection is reported as `tools/call failed for MCP server '…'` or
+  `tools/list failed …`, no longer as `… failed to connect` (#712).
 
 ## [0.11.0] - 2026-12-04
 

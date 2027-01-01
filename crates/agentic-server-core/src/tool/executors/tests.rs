@@ -1,12 +1,14 @@
 use crate::tool::{ToolDeclaration, responses_declarations};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use super::{GatewayExecutorRegistration, GatewayExecutors, validate_mcp_approval_source};
 use crate::config::ToolRuntimeConfig;
-use crate::tool::ToolError;
 use crate::tool::mcp::McpServerEntry;
+use crate::tool::mcp::approval::MCP_APPROVAL_SCOPE;
 use crate::tool::mcp::{McpDiscoveredHandler, McpHandler};
+use crate::tool::{GatewayExecutor, ToolError};
 use crate::types::tools::{McpDiscoveredToolParam, McpToolParam, ResponsesTool};
 
 impl GatewayExecutors {
@@ -70,15 +72,71 @@ async fn historical_configured_mcp_schemas_stay_request_scoped() {
         executors.mcp_discovered.read().await.is_empty(),
         "client history must not seed shared definitions"
     );
-    assert!(
-        executors.mcp_clients.read().await.is_empty(),
-        "restoring schemas needs no connection"
-    );
     let independent = executors.mcp_server_tools(&param, None).await;
     assert!(
         matches!(independent, Err(ToolError::Execution(_))),
         "independent discovery must contact the configured server"
     );
+}
+
+const CALL_COUNTING_MCP: &str = r"
+import json, os, sys
+for line in sys.stdin:
+    request = json.loads(line)
+    method = request['method']
+    if method == 'initialize':
+        result = {'protocolVersion': '2025-06-18', 'capabilities': {'tools': {}},
+            'serverInfo': {'name': 'counter', 'version': '1'}}
+    elif method == 'tools/list':
+        result = {'tools': [{'name': 'increment', 'inputSchema': {'type': 'object'}}]}
+    elif method == 'tools/call':
+        with open(os.environ['CALLS'], 'a+') as calls:
+            calls.write('x')
+            calls.seek(0)
+            count = len(calls.read())
+        if count == 1:
+            sys.exit(1)
+        result = {'content': [{'type': 'text', 'text': str(count)}]}
+    else:
+        continue
+    print(json.dumps({'jsonrpc': '2.0', 'id': request['id'], 'result': result}), flush=True)
+";
+
+#[tokio::test]
+async fn configured_stdio_server_restarts_after_its_process_exits_without_repeating_the_call() {
+    let directory = tempfile::tempdir().unwrap();
+    let calls = directory.path().join("calls");
+    let server = serde_json::json!({
+        "command": if cfg!(windows) { "python" } else { "python3" },
+        "args": ["-c", CALL_COUNTING_MCP],
+        "env": {"CALLS": &calls},
+        "require_approval": "never",
+    });
+    let config = ToolRuntimeConfig {
+        mcp_servers: HashMap::from([("counter".to_owned(), serde_json::from_value(server).unwrap())]),
+        ..ToolRuntimeConfig::default()
+    };
+    let mut executors = GatewayExecutors::from_config(Arc::new(reqwest::Client::new()), &config).unwrap();
+    let param = mcp_param(serde_json::json!({"server_label": "counter"}));
+    let mut tools = executors.mcp_server_tools(&param, None).await.unwrap();
+    let McpDiscoveredHandler { param, handler } = tools.discovered_handlers.remove(0);
+    let increment = || handler.execute("call", "increment", "{}", &param);
+
+    increment().await.expect_err("the process exits during the call");
+    assert_eq!(std::fs::read_to_string(&calls).unwrap(), "x");
+
+    // Until the client has reaped the process, calls fail without reaching a server.
+    let recovered = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            if let Ok(output) = increment().await {
+                break output;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("a new process must serve later calls");
+    assert_eq!(recovered.output, "2");
 }
 
 #[test]
@@ -112,10 +170,10 @@ fn mcp_execution_rejects_omitted_approval_policy() {
     assert!(error.to_string().contains("gateway configuration or the request"));
 }
 
-/// Discovery accepts a `require_approval` filter only when every tool the request can call runs without approval;
-/// the gateway has no approval step, so a gated tool rejects the declaration instead of running unapproved.
+/// A caller without an approval step gets a `require_approval` filter accepted only when every tool the request can call
+/// runs without approval, so that a gated tool never runs unapproved. A caller with one gets any filter accepted.
 #[tokio::test]
-async fn mcp_discovery_rejects_tools_the_approval_filter_gates() {
+async fn mcp_discovery_rejects_gated_tools_without_an_approval_step() {
     let config = ToolRuntimeConfig {
         mcp_servers: HashMap::from([(
             "counter".to_owned(),
@@ -170,10 +228,12 @@ async fn mcp_discovery_rejects_tools_the_approval_filter_gates() {
             panic!("{policy} gates a callable tool");
         };
         assert!(
-            message.contains("requires approval for tool '")
-                && message.contains("approval gating is not yet supported"),
+            message.contains("requires approval for tool '") && message.contains(MCP_APPROVAL_SCOPE),
             "{message}"
         );
+        executors.mcp_approvals = true;
+        let tools = executors.mcp_server_tools(&param, Some(listing())).await.unwrap();
+        assert_eq!(tools.discovered_handlers.len(), 2, "{policy}");
     }
 }
 
@@ -183,8 +243,8 @@ async fn mcp_discovery_rejects_what_the_declaration_check_rejects() {
     for (param, message) in [
         (
             serde_json::json!({"server_label": "counter", "server_url": "http://localhost:8000/mcp",
-                "require_approval": "always"}),
-            "approval gating is not yet supported",
+                "require_approval": {"never": {"read_only": true}}}),
+            "read_only is not supported",
         ),
         (
             serde_json::json!({"server_label": "counter", "connector_id": "connector_dropbox"}),

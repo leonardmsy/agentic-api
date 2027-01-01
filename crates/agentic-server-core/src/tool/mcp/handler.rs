@@ -22,13 +22,11 @@ use crate::types::io::output::{
     FunctionToolCall, GatewayCallStatus, McpCall, McpCallError, McpCallStatus, McpListTool, McpListTools, OutputItem,
 };
 use crate::types::io::{FunctionTool, FunctionToolType, ResponsesInput};
-use crate::types::tools::{
-    McpApprovalMode, McpApprovalPolicy, McpDiscoveredToolParam, McpToolParam, ToolInputError, parse_input,
-};
+use crate::types::tools::{McpDiscoveredToolParam, McpToolParam, ToolInputError, parse_input};
 use crate::utils::common::{deserialize_from_str_opt, stable_name_hash};
 use crate::utils::uuid7_str;
 
-use super::{McpClient, McpError};
+use super::{McpClient, McpError, McpOperation};
 use connection::McpConnection;
 
 #[must_use]
@@ -143,12 +141,22 @@ impl McpHandler {
         client: Arc<McpClient>,
         allowed_tools: Option<&[String]>,
     ) -> Result<Vec<McpDiscoveredHandler>, ToolError> {
-        let tools = client
-            .list_tools()
-            .await
-            .map_err(|error| mcp_discovery_error(server_label, &error))?;
         let handler = Arc::new(Self::tool_call(client));
-        Ok(Self::handlers_from_tools(server_label, &handler, tools, allowed_tools))
+        Self::list_tool_handlers(server_label, &handler, allowed_tools).await
+    }
+
+    async fn list_tool_handlers(
+        server_label: &str,
+        handler: &Arc<Self>,
+        allowed_tools: Option<&[String]>,
+    ) -> Result<Vec<McpDiscoveredHandler>, ToolError> {
+        let tools = handler
+            .connection
+            .run(server_label, McpOperation::ListTools, |client| async move {
+                client.list_tools().await
+            })
+            .await?;
+        Ok(Self::handlers_from_tools(server_label, handler, tools, allowed_tools))
     }
 
     fn handlers_from_tools(
@@ -206,11 +214,7 @@ impl McpHandler {
             });
         }
         let Some(listing) = listing else {
-            let client = Arc::clone(handler.connection.client(server_label).await?);
-            let mut handlers = Self::discovered_tool_handlers(server_label, client, allowed_tools).await?;
-            for discovered in &mut handlers {
-                discovered.handler = Arc::clone(handler);
-            }
+            let handlers = Self::list_tool_handlers(server_label, handler, allowed_tools).await?;
             return Ok(Self::server_tool_set_from_handlers(server_label, handlers));
         };
         let tools = listing
@@ -269,8 +273,8 @@ impl McpHandler {
     }
 }
 
-fn mcp_discovery_error(server_label: &str, error: &McpError) -> ToolError {
-    ToolError::Execution(format!("tools/list failed for MCP server '{server_label}': {error}"))
+fn operation_error(server_label: &str, operation: McpOperation, error: &McpError) -> ToolError {
+    ToolError::Execution(format!("{operation} failed for MCP server '{server_label}': {error}"))
 }
 
 fn mcp_list_tool(param: &McpDiscoveredToolParam) -> McpListTool {
@@ -307,11 +311,6 @@ impl ToolHandler for McpHandler {
             ));
         }
         if let Some(policy) = &params.require_approval {
-            if *policy == McpApprovalPolicy::Mode(McpApprovalMode::Always) {
-                return Err(ToolError::Config(
-                    "MCP require_approval supports only 'never'; approval gating is not yet supported".to_owned(),
-                ));
-            }
             policy
                 .validate()
                 .map_err(|error| ToolError::Config(error.to_string()))?;
@@ -345,8 +344,7 @@ impl GatewayExecutor for McpHandler {
         let result_format = self.result_format;
 
         Box::pin(async move {
-            let client = self.connection.client(&server_label).await?;
-            let result = execute_tool_call(client, &server_label, &tool_name, &arguments).await?;
+            let result = execute_tool_call(&self.connection, &server_label, &tool_name, &arguments).await?;
             format_result(call_id, &result, result_format)
         })
     }
@@ -377,17 +375,18 @@ impl GatewayExecutor for McpHandler {
 }
 
 async fn execute_tool_call(
-    client: &McpClient,
+    connection: &McpConnection,
     server_label: &str,
     mcp_tool_name: &str,
     arguments: &str,
 ) -> Result<CallToolResult, ToolError> {
-    let args = parse_tool_arguments(arguments)?;
+    let args = &parse_tool_arguments(arguments)?;
 
-    client
-        .call_tool(mcp_tool_name, Some(args))
+    connection
+        .run(server_label, McpOperation::CallTool, |client| async move {
+            client.call_tool(mcp_tool_name, Some(args.clone())).await
+        })
         .await
-        .map_err(|error| ToolError::Execution(format!("tools/call failed for MCP server '{server_label}': {error}")))
 }
 
 fn parse_tool_arguments(arguments: &str) -> Result<Map<String, Value>, ToolError> {
@@ -480,19 +479,8 @@ mod tests {
             ),
             (
                 serde_json::json!({"server_label": "counter", "server_url": "http://127.0.0.1:8000/mcp",
-                    "require_approval": "always"}),
-                "MCP require_approval supports only 'never'; approval gating is not yet supported",
-            ),
-            (
-                serde_json::json!({"server_label": "counter", "server_url": "http://127.0.0.1:8000/mcp",
                     "require_approval": {"never": {"read_only": true}}}),
                 "MCP require_approval filters match tools by tool_names only; read_only is not supported",
-            ),
-            (
-                serde_json::json!({"server_label": "counter", "server_url": "http://127.0.0.1:8000/mcp",
-                    "require_approval": {"always": {"tool_names": ["increment"]},
-                        "never": {"tool_names": ["increment"]}}}),
-                "MCP require_approval lists tool 'increment' under both always and never",
             ),
         ] {
             let params = serde_json::from_value::<McpToolParam>(param).expect("MCP tool param");
@@ -504,12 +492,18 @@ mod tests {
         handler
             .validate(&unset)
             .expect("whether the server is configured is the executors' check");
-        let filtered = serde_json::from_value::<McpToolParam>(serde_json::json!({"server_label": "counter",
-            "server_url": "http://127.0.0.1:8000/mcp", "require_approval": {"never": {"tool_names": ["increment"]}}}))
-        .expect("MCP tool param");
-        handler
-            .validate(&filtered)
-            .expect("whether the filter covers the server's tools is the discovery check");
+        for policy in [
+            serde_json::json!("always"),
+            serde_json::json!({"never": {"tool_names": ["increment"]}}),
+            serde_json::json!({"always": {"tool_names": ["increment"]}, "never": {"tool_names": ["increment"]}}),
+        ] {
+            let gating = serde_json::from_value::<McpToolParam>(serde_json::json!({"server_label": "counter",
+                "server_url": "http://127.0.0.1:8000/mcp", "require_approval": policy}))
+            .expect("MCP tool param");
+            handler
+                .validate(&gating)
+                .expect("whether the request can wait for an approval is not the declaration's check");
+        }
     }
 
     #[test]
@@ -629,7 +623,7 @@ mod tests {
             operation: super::super::McpOperation::ListTools,
         };
 
-        let error = mcp_discovery_error("counter", &upstream_error);
+        let error = operation_error("counter", McpOperation::ListTools, &upstream_error);
 
         assert!(matches!(error, ToolError::Execution(_)));
         assert!(error.to_string().contains("tools/list failed for MCP server 'counter'"));
