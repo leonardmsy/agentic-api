@@ -117,9 +117,10 @@ impl McpClient {
 Connection details from gateway configuration take precedence and cannot be overridden by a request. Configured
 `allowed_tools` form a policy ceiling that a request may narrow but cannot expand, and configured
 `require_approval = "never"` lets a request omit its approval setting. A request's own `require_approval` is a typed
-`McpApprovalPolicy`: `"never"`, or a filter whose `never.tool_names` covers every tool discovery returns for the
-request. A tool the policy gates fails discovery with a configuration error, because the gateway cannot yet pause
-for MCP approval ([#145](https://github.com/vllm-project/agentic-api/issues/145)). Configured `defer_loading` and
+`McpApprovalPolicy`. A tool the policy gates gets a `GatewayBinding` with `needs_approval`: the round turns its calls
+into `mcp_approval_request` items, which end it like client-owned calls. Callers without an approval step (streams,
+`multi_agent`, Messages) leave `GatewayExecutors::mcp_approvals` unset, and a gated tool then fails discovery with a
+configuration error. Configured `defer_loading` and
 `description` are defaults for a request that leaves `defer_loading` or `server_description` unset; a deferred
 server's tools stay behind hosted tool search until a search loads them, so such a request must declare hosted
 `tool_search`.
@@ -277,7 +278,6 @@ The connector does not supply a tool search executor of its own.
 
 Both JSON and streaming responses expose completed MCP execution as `mcp_tool_use` and `mcp_tool_result` blocks,
 with the original MCP tool name, server name, matching call ID, textual output, and `is_error` marker.
-A turn that needs more than 10 rounds stops with `stop_reason: "pause_turn"`; send it back to continue.
 Client-executed function tools retain their existing behavior. When a completed tool-call round
 (`tool_use` or the compatible `end_turn`) contains both kinds, the gateway returns
 `stop_reason: "tool_use"` with pending MCP calls and client function calls, without executing MCP.

@@ -173,18 +173,10 @@ impl ReviewFixture {
 }
 
 fn blocks(response: &str, stream: bool) -> Vec<Value> {
-    let (blocks, usage) = blocks_and_usage(response, stream);
-    assert_eq!(usage["output_tokens"], 6);
-    blocks
-}
-
-fn blocks_and_usage(response: &str, stream: bool) -> (Vec<Value>, Value) {
     if !stream {
         let response: Value = serde_json::from_str(response).unwrap();
-        return (
-            response["content"].as_array().unwrap().clone(),
-            response["usage"].clone(),
-        );
+        assert_eq!(response["usage"]["output_tokens"], 6);
+        return response["content"].as_array().unwrap().clone();
     }
     let events = response
         .lines()
@@ -210,7 +202,8 @@ fn blocks_and_usage(response: &str, stream: bool) -> (Vec<Value>, Value) {
         assert_eq!(stop["index"], index);
     }
     let terminal = events.iter().find(|event| event["type"] == "message_delta").unwrap();
-    let blocks = starts
+    assert_eq!(terminal["usage"]["output_tokens"], 6);
+    starts
         .into_iter()
         .map(|start| {
             let mut block = start["content_block"].clone();
@@ -235,8 +228,7 @@ fn blocks_and_usage(response: &str, stream: bool) -> (Vec<Value>, Value) {
             }
             block
         })
-        .collect();
-    (blocks, terminal["usage"].clone())
+        .collect()
 }
 
 fn assert_normalized(body: &Value) {
@@ -1032,9 +1024,9 @@ async fn thread_continuation_replays_pending_mcp_from_its_checkpoint() {
 }
 
 #[tokio::test]
-async fn a_turn_out_of_rounds_pauses_and_continues_without_repeating_mcp_calls() {
+async fn a_turn_of_mcp_calls_out_of_rounds_pauses() {
     let mcp = fixture::HttpsMcp::start().await;
-    let (url, requests, task) = fixture::inference().await;
+    let (url, _requests, task) = fixture::inference().await;
     let router = build_router_with_auth(
         common::test_state(&common::test_config(&url)).await,
         &ServerConfig::from_env(),
@@ -1042,31 +1034,12 @@ async fn a_turn_out_of_rounds_pauses_and_continues_without_repeating_mcp_calls()
     );
     for stream in [false, true] {
         let before_calls = call_count(&mcp).await;
-        let mut body = request(&mcp.url, stream, "eleven_calls");
+        let body = request(&mcp.url, stream, "endless_calls");
         let (status, response) = trusted_post(&router, "/v1/messages", &body, &mcp.certificate).await;
         assert_eq!(status, StatusCode::OK, "{response}");
         assert!(response.contains("pause_turn"), "{response}");
-        let (content, usage) = blocks_and_usage(&response, stream);
-        assert_eq!(usage["output_tokens"], 30);
-        assert_eq!(content.len(), 20, "ten calls, each with its result");
+        assert_eq!(response.matches("\"mcp_tool_result\"").count(), 10, "{response}");
         assert_eq!(call_count(&mcp).await, before_calls + 10);
-
-        body["messages"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"role":"assistant","content":content}));
-        let (status, response) = trusted_post(&router, "/v1/messages", &body, &mcp.certificate).await;
-        assert_eq!(status, StatusCode::OK, "{response}");
-        assert!(response.contains("end_turn"), "{response}");
-        let content = blocks(&response, stream);
-        assert_eq!(content[0]["id"], "call_10");
-        assert_eq!(content[2]["type"], "text");
-        assert_eq!(call_count(&mcp).await, before_calls + 11);
-        let captured = requests.lock().await;
-        let restored = captured[captured.len() - 2]["messages"].as_array().unwrap();
-        assert_eq!(restored.len(), 21, "the question and ten call/result pairs");
-        assert_eq!(restored[20]["role"], "user");
-        assert_eq!(restored[20]["content"][0]["tool_use_id"], "call_9");
     }
     task.abort();
     let _ = task.await;

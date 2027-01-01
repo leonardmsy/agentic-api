@@ -1118,8 +1118,7 @@ async fn messages_loop_reports_partial_usage_on_upstream_error() {
     );
 }
 
-// E4: the loop caps at MAX rounds. The client never sees these calls, so it cannot
-// continue the turn. Feed an unbounded run of tool_use rounds and
+// E4: the loop caps at MAX rounds. Feed an unbounded run of tool_use rounds and
 // assert it terminates with an error rather than looping forever.
 #[tokio::test]
 async fn messages_loop_caps_at_max_rounds() {

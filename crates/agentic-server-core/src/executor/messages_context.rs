@@ -392,10 +392,9 @@ impl MessagesRequestContext {
         self.shown_gateway_call = true;
     }
 
-    /// Whether a turn out of rounds can pause rather than fail: a thread keeps
-    /// every round unless a fallback model answered one, while any other client
-    /// can only send back what it was shown and would otherwise repeat the same
-    /// hidden calls.
+    /// Whether a turn out of rounds can pause: the client was shown a call it
+    /// can send back, or a thread keeps the rounds, which a fallback model
+    /// prevents. Otherwise continuing would repeat the same hidden calls.
     pub(super) fn is_resumable(&self, fallback: bool) -> bool {
         self.shown_gateway_call || (self.thread.is_some() && !fallback)
     }

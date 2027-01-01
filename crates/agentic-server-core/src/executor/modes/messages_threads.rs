@@ -362,9 +362,7 @@ impl MessagesThreadTurn {
                 let content = serde_json::from_value::<MessageContent>(content.clone())
                     .map_err(ExecutorError::UpstreamProtocol)?;
                 // A paused turn continues from its history, not from an empty reply.
-                let nothing_to_retain =
-                    self.checkpoint.paused && matches!(&content, MessageContent::Blocks(blocks) if blocks.is_empty());
-                if !nothing_to_retain {
+                if !(self.checkpoint.paused && content == MessageContent::Blocks(Vec::new())) {
                     self.checkpoint.messages.push(MessageParam::new("assistant", content));
                 }
                 Some(&self.checkpoint)

@@ -52,6 +52,9 @@ async fn infer(State(requests): State<Requests>, headers: HeaderMap, Json(reques
             .is_none_or(|value| !value.to_str().unwrap().contains(MESSAGE_THREADS_BETA))
     );
     requests.lock().await.push(request.clone());
+    if request["metadata"]["stall"] == true {
+        std::future::pending::<()>().await;
+    }
     let last_content = &request["messages"].as_array().unwrap().last().unwrap()["content"];
     let content = if let Some(search) = scripted_search(&request) {
         json!([search])
@@ -147,6 +150,10 @@ async fn setup() -> (String, Requests, Server, Server) {
 }
 
 async fn setup_database() -> (String, Requests, Server, Server, String) {
+    setup_database_with(std::time::Duration::ZERO).await
+}
+
+async fn setup_database_with(upstream_json_timeout: std::time::Duration) -> (String, Requests, Server, Server, String) {
     let requests = Requests::default();
     let app = Router::new()
         .route("/v1/messages", post(infer))
@@ -159,6 +166,9 @@ async fn setup_database() -> (String, Requests, Server, Server, String) {
         None,
     );
     let mut state = common::test_state(&common::test_config(&upstream)).await;
+    Arc::make_mut(&mut state.exec_ctx)
+        .responses_config
+        .upstream_json_timeout = upstream_json_timeout;
     let (database_url, directory) = messages_database::database().await;
     let pool = agentic_core::storage::create_pool_with_schema(Some(&database_url))
         .await
@@ -470,6 +480,22 @@ async fn client_disconnect_releases_the_continuation_reservation() {
 }
 
 #[tokio::test]
+async fn upstream_json_timeout_releases_the_continuation_lease() {
+    let (url, requests, _upstream, _gateway, _) = setup_database_with(std::time::Duration::from_millis(200)).await;
+    let first = send(&url, &create(false)).await.json::<Value>().await.unwrap();
+    let mut next = continuation(first["id"].as_str().unwrap(), false);
+    next["metadata"] = json!({"stall":true});
+    let response = tokio::time::timeout(std::time::Duration::from_secs(5), send(&url, &next))
+        .await
+        .expect("upstream_json_timeout must end the stalled round");
+    assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
+    assert_eq!(response.json::<Value>().await.unwrap()["error"]["type"], "api_error");
+    next.as_object_mut().unwrap().remove("metadata");
+    assert_eq!(send_after_lease_release(&url, &next).await.status(), StatusCode::OK);
+    assert_eq!(requests.lock().await.len(), 3, "the same parent must be retryable");
+}
+
+#[tokio::test]
 async fn fallback_responses_are_delivered_but_not_retained() {
     for stream in [false, true] {
         let (url, requests, _upstream, _gateway) = setup().await;
@@ -492,14 +518,15 @@ async fn fallback_responses_are_delivered_but_not_retained() {
     }
 }
 
+const SHOWN: &str = r#"[{"type":"web_search_20250305","name":"web_search"}]"#;
+const HIDDEN: &str = r#"[{"name":"web_search","input_schema":{"type":"object"}}]"#;
+
 #[tokio::test]
 async fn a_thread_out_of_rounds_pauses_and_continues_from_its_checkpoint() {
-    let shown = json!({"type":"web_search_20250305","name":"web_search"});
-    let hidden = json!({"name":"web_search","input_schema":{"type":"object"}});
-    for (tool, stream) in [(&shown, false), (&shown, true), (&hidden, false), (&hidden, true)] {
+    for (tool, stream) in [(SHOWN, false), (SHOWN, true), (HIDDEN, false), (HIDDEN, true)] {
         let (url, requests, _upstream, _gateway) = setup().await;
         let mut first = create(stream);
-        first["tools"] = json!([tool]);
+        first["tools"] = serde_json::from_str(tool).unwrap();
         first["metadata"] = json!({"searches":11});
         let response = send(&url, &first).await;
         assert_eq!(response.status(), StatusCode::OK);
@@ -526,31 +553,18 @@ async fn a_thread_out_of_rounds_pauses_and_continues_from_its_checkpoint() {
 
 #[tokio::test]
 async fn a_thread_that_used_a_fallback_model_pauses_only_on_shown_calls() {
-    let shown = json!({"type":"web_search_20250305","name":"web_search"});
-    let hidden = json!({"name":"web_search","input_schema":{"type":"object"}});
-    for stream in [false, true] {
+    for (tool, stream) in [(SHOWN, false), (SHOWN, true), (HIDDEN, false), (HIDDEN, true)] {
         let (url, _requests, _upstream, _gateway) = setup().await;
         let mut first = create(stream);
+        first["tools"] = serde_json::from_str(tool).unwrap();
         first["metadata"] = json!({"searches":11,"earlier_fallback":true});
-
-        first["tools"] = json!([hidden]);
         let body = send(&url, &first).await.text().await.unwrap();
-        assert!(body.contains("exceeded 10 rounds"), "{body}");
-        assert!(!body.contains("pause_turn"), "{body}");
-
-        first["tools"] = json!([shown]);
-        let body = send(&url, &first).await.text().await.unwrap();
-        assert!(body.contains("pause_turn"), "{body}");
-        let id = body_id(&body, stream);
-        let mut next = continuation(&id, stream);
-        next["messages"] = json!([]);
-        let response = send(&url, &next).await;
-        assert_eq!(
-            response.status(),
-            StatusCode::NOT_FOUND,
-            "{}",
-            response.text().await.unwrap()
-        );
+        let ending = if tool == SHOWN {
+            "pause_turn"
+        } else {
+            "exceeded 10 rounds"
+        };
+        assert!(body.contains(ending), "{body}");
     }
 }
 
@@ -715,7 +729,9 @@ async fn continuation_survives_gateway_and_execution_context_restart() {
 
 #[tokio::test]
 async fn failed_delivery_never_emits_or_records_successful_completion() {
-    for (stream, missing_content) in [(false, false), (false, true), (true, false)] {
+    for (stream, missing_content, searches) in
+        [(false, false, 0), (false, true, 0), (true, false, 0), (true, false, 11)]
+    {
         let metrics = Metrics::new();
         let (database_url, directory) = messages_database::database().await;
         let pool = agentic_core::storage::create_pool_with_schema(Some(&database_url))
@@ -730,7 +746,7 @@ async fn failed_delivery_never_emits_or_records_successful_completion() {
                 let requests = Arc::clone(&requests);
                 async move {
                     // The request was admitted, but its database becomes unavailable during inference.
-                    sqlx::query("DROP TABLE message_threads")
+                    sqlx::query("DROP TABLE IF EXISTS message_threads")
                         .execute(pool.as_ref())
                         .await
                         .unwrap();
@@ -751,7 +767,8 @@ async fn failed_delivery_never_emits_or_records_successful_completion() {
         let (url, handle) = common::spawn_gateway(state).await;
         let _gateway = Server(handle, directory);
         let mut request = create(stream);
-        request["metadata"] = json!({"missing_content":missing_content});
+        request["tools"] = serde_json::from_str(SHOWN).unwrap();
+        request["metadata"] = json!({"missing_content":missing_content,"searches":searches});
         let response = send(&url, &request).await;
         if stream {
             assert_eq!(response.status(), StatusCode::OK);

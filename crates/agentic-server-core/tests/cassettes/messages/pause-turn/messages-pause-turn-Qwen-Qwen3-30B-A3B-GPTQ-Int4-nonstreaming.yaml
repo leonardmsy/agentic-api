@@ -6,62 +6,46 @@ turns:
     query_params: {}
     body:
       model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
+      max_tokens: 2048
+      stream: false
+      messages:
+      - role: user
+        content: 'Run these web searches one at a time and in this order. Wait for
+          each result before the next search, and never run two searches together.
+          Empty results are expected. After the last one, reply with only DONE.
+
+          river stone
+
+          amber lantern
+
+          copper anchor
+
+          silver compass
+
+          paper falcon
+
+          velvet harbor
+
+          crystal ladder
+
+          golden thimble
+
+          marble otter
+
+          cedar violin
+
+          iron orchid
+
+          quiet meteor'
       tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
+      - type: web_search_20250305
+        name: web_search
       temperature: 0
       chat_template_kwargs:
         enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      stream: false
+      tool_choice:
+        type: auto
+        disable_parallel_tool_use: true
     headers:
       accept: '*/*'
       user-agent: python-httpx/0.29.0
@@ -71,20 +55,147 @@ turns:
     headers:
       content-type: application/json
     body:
-      id: chatcmpl-af944a72c9ed468b
+      id: chatcmpl-a0b77d3c6d88453d
       type: message
       role: assistant
       content:
-      - type: tool_use
-        id: chatcmpl-tool-afc75122d90523ce
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-b4048223557d24f2
         name: web_search
         input:
           query: river stone
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-b4048223557d24f2
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrchJx-sFXW0bDfEudK1SF386-oS0xYo8DQAxFEEyGemTeM8E0XnwqZQduUmtSJxE6ClziYepVEVELbkY8Fsdvel2M0crlwpoSPS9RCYB22tm0VO6v61f25pBVHy4CvWtG5Vb38T1QToaNTukqZXFa9m5jLjO07rt3I6VkbucdKwiWk4y954iqcb9tMnZn3IYzJyZx_2hGVg
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-a299c05651d2744d
+        name: web_search
+        input:
+          query: amber lantern
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-a299c05651d2744d
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrG8f_Mnv5etd-SdIMneMfbdtRjHx01YiZW1FUPPHuPweg1jtcUaOLPqylg2xU18pouyvHdr2GaesOPLqYr5H2d5VlXq2zpLfwFw9s1zymgnZAaFeWWL-NA8uyxXODnKw5MXMcLTPhHhK8iKbsfvhUouy3guzMbPHmJebd8I-WYnsqGRwImG8vrF8P3UeLV5tfmkl95OnlKw
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-99c9c1f84e5730fb
+        name: web_search
+        input:
+          query: copper anchor
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-99c9c1f84e5730fb
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSr47YBfeteobhAyLTThzajgXcgSRQ3IeZZAl0Ay6MAOoA3LNlgNCxU4Ctag74dR5c06_6Uqp50JLB0OhRDFUbs2N1YZZd2Cg5O20oUyyLhASNR072nmeuz8qTjpOG_Hg353EWyRsKIsaAfijUlJcJS6ZQefQ3VVSDeGWSnf6QjKEzPdhQM-8F3x6mPrE7sf9GGJcnk7q6E0p8
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-a10d663de44671cd
+        name: web_search
+        input:
+          query: silver compass
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-a10d663de44671cd
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSr_RtonkIn48fdys5Fbk9OnQaQnuhZTtV9DqhKyr21acxQwhZWsFm8ZPo4t65yFlFyB_urPe_Q_9P9ndOkfiEUjaeDfsGDGdWr0AtBVpZ2JvOwmtOZEeUcxypkY8oQdP-lZDt7BNXWmgIN1ZoqJWdrWIhaJ0F992tR6qti0RYTmId_cbsmCN73KdcyoMzZZD8baJwh-qDM
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-8325ac1562b09c40
+        name: web_search
+        input:
+          query: paper falcon
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-8325ac1562b09c40
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrSwbocMERYL2t1rlW2-TLivIg90wdjck2DvLKoiVTGjJujfe2AzzVuW_JS-J-vVCmrI9wpwYY58q9Cru-Lq0n7K85pIvPJe9oY8Dy-UHOMmObGzlc9vp9s8q58PL2Wrzf8x5UfX_rn23rF0T2lk_qlAET32CU9JFBUHWcxjhhBRbtzHBZWGkfhhGFGLhxnA9KcKCL7ZQ5ow
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-917518684f3cc82c
+        name: web_search
+        input:
+          query: velvet harbor
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-917518684f3cc82c
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrgeRM7p7h09XuSa0JBcXmO3DxM_XKADPHq1uGY7UOn7n-5SKowWeBj_esDlO4ED9UBeY_TbFw19FEVe-h6_nPw2h25UywSvnkJO2lSJjMLUpIoiYtStfZRMpEsfq-_5cO4do36doNmWVv0C0t63jsh_nMKmCP2G9R3qwR1zRh_ifstK8o_QHoPX8Ek0ET4f2E01au8_R0AoU
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-b0ed7d490c7e7aa5
+        name: web_search
+        input:
+          query: crystal ladder
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-b0ed7d490c7e7aa5
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSr69FTIOXoguaBpLv-SUxG4nTPMXLDv39_Gw8B2n47wgKR0kyByV4Lag2rckUJ70_rDd1arFsbIJuXf4zCZ1kahZ0aoVQ95aR3x2uVyMbqW8DwH0c5H5x_yC37nkdDxCcLFYD13dJeXICLR9SVxDjVyMOdUpmrugup_XDlySzhiUXMNoC33-P3wlP9zAgArUWASd_EgPX9zVI
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-96e0853beb4d702a
+        name: web_search
+        input:
+          query: golden thimble
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-96e0853beb4d702a
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrswi6OP8CezGskavuJLkIK4QqvFs1sxhHlYToFaV_y_DzmtJxKO0TgmA0d9MkoFbRJrlfrVMIS4fMZatQ7YsOwa8YwJj72WpCa5tDy2dPOQLg7QXqwtHNydk9AB6OqvHD75V8q41yfSRJAI-0C5t07a-Dg6zIfDI_3ODLMWKX2yMO9l_jJWdB6OeZjYi3gqU9xgX24Vgo
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-b57e61474a0c5715
+        name: web_search
+        input:
+          query: marble otter
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-b57e61474a0c5715
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrfS4a4kcUQbNlzupYg6h9rGWeojm5n83VsGHoZjqIy9mw92NGJl-VoIz3s5XNvPgV9fbIcnG5pBLLktdAI8BsMlrBoTpQLk4zMwyBWSa9LDO8YsKbu4dDtycSXTcn0JhgPdh7Nwmc8r1I6ww_OlQcwZHtyD7Wc3Jk4_9vHrugnDWWBWxyhGQCy9n5rWSHP-zVAmPaFc2v
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-bde56b34b3a4b6ab
+        name: web_search
+        input:
+          query: cedar violin
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-bde56b34b3a4b6ab
+        content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrg8UX4wmM2rm8PQKGKutJWg60n2ZkmZaPfjZv-RwIHSzV1rmqRMVQVqKUecBwki8PCSCT7JBKFTAON5H6vnFf7JNSNnsMium5uD-n1E8EFErNbo-jYtJWa49sYLCAG0agAMuvZZ_0I5dOe7ZCVe22P3G4b6ur65NNVd2s4QGtVfuabGzDWJ_LvCvKDkcLCSXWkOEREdw
+          page_age: null
       model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
+      stop_reason: pause_turn
       usage:
-        input_tokens: 464
-        output_tokens: 21
+        input_tokens: 8464
+        output_tokens: 219
+        server_tool_use:
+          web_search_requests: 10
 - filename: t2
   request:
     method: POST
@@ -92,1606 +203,178 @@ turns:
     query_params: {}
     body:
       model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
+      max_tokens: 2048
       stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-9536374bf31941bf
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-8428829e83f7c36b
-        name: web_search
-        input:
-          query: amber lantern
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 542
-        output_tokens: 21
-- filename: t3
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
       messages:
       - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
+        content: 'Run these web searches one at a time and in this order. Wait for
+          each result before the next search, and never run two searches together.
+          Empty results are expected. After the last one, reply with only DONE.
+
+          river stone
+
+          amber lantern
+
+          copper anchor
+
+          silver compass
+
+          paper falcon
+
+          velvet harbor
+
+          crystal ladder
+
+          golden thimble
+
+          marble otter
+
+          cedar violin
+
+          iron orchid
+
+          quiet meteor'
       - role: assistant
         content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-b4048223557d24f2
           name: web_search
           input:
             query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-b4048223557d24f2
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSrchJx-sFXW0bDfEudK1SF386-oS0xYo8DQAxFEEyGemTeM8E0XnwqZQduUmtSJxE6ClziYepVEVELbkY8Fsdvel2M0crlwpoSPS9RCYB22tm0VO6v61f25pBVHy4CvWtG5Vb38T1QToaNTukqZXFa9m5jLjO07rt3I6VkbucdKwiWk4y954iqcb9tMnZn3IYzJyZx_2hGVg
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-a299c05651d2744d
           name: web_search
           input:
             query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-93ada56c0b50ef07
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-961d02c71acb454f
-        name: web_search
-        input:
-          query: copper anchor
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 620
-        output_tokens: 22
-- filename: t4
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-a299c05651d2744d
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSrG8f_Mnv5etd-SdIMneMfbdtRjHx01YiZW1FUPPHuPweg1jtcUaOLPqylg2xU18pouyvHdr2GaesOPLqYr5H2d5VlXq2zpLfwFw9s1zymgnZAaFeWWL-NA8uyxXODnKw5MXMcLTPhHhK8iKbsfvhUouy3guzMbPHmJebd8I-WYnsqGRwImG8vrF8P3UeLV5tfmkl95OnlKw
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-99c9c1f84e5730fb
           name: web_search
           input:
             query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-88f0942447288aae
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-88dc2867ede05285
-        name: web_search
-        input:
-          query: silver compass
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 701
-        output_tokens: 21
-- filename: t5
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-99c9c1f84e5730fb
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSr47YBfeteobhAyLTThzajgXcgSRQ3IeZZAl0Ay6MAOoA3LNlgNCxU4Ctag74dR5c06_6Uqp50JLB0OhRDFUbs2N1YZZd2Cg5O20oUyyLhASNR072nmeuz8qTjpOG_Hg353EWyRsKIsaAfijUlJcJS6ZQefQ3VVSDeGWSnf6QjKEzPdhQM-8F3x6mPrE7sf9GGJcnk7q6E0p8
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-a10d663de44671cd
           name: web_search
           input:
             query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-9db5ed0fdf476a52
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-9a97a768a6dc3774
-        name: web_search
-        input:
-          query: paper falcon
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 780
-        output_tokens: 22
-- filename: t6
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
-          name: web_search
-          input:
-            query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-9a97a768a6dc3774
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-a10d663de44671cd
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSr_RtonkIn48fdys5Fbk9OnQaQnuhZTtV9DqhKyr21acxQwhZWsFm8ZPo4t65yFlFyB_urPe_Q_9P9ndOkfiEUjaeDfsGDGdWr0AtBVpZ2JvOwmtOZEeUcxypkY8oQdP-lZDt7BNXWmgIN1ZoqJWdrWIhaJ0F992tR6qti0RYTmId_cbsmCN73KdcyoMzZZD8baJwh-qDM
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-8325ac1562b09c40
           name: web_search
           input:
             query: paper falcon
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-9a97a768a6dc3774
-          content: '{"query":"paper falcon","queries":["paper falcon"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: velvet harbor"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-9a37884149f1ab27
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-84d66b8f385699d9
-        name: web_search
-        input:
-          query: velvet harbor
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 861
-        output_tokens: 22
-- filename: t7
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
-          name: web_search
-          input:
-            query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-9a97a768a6dc3774
-          name: web_search
-          input:
-            query: paper falcon
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-9a97a768a6dc3774
-          content: '{"query":"paper falcon","queries":["paper falcon"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: velvet harbor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-84d66b8f385699d9
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-8325ac1562b09c40
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSrSwbocMERYL2t1rlW2-TLivIg90wdjck2DvLKoiVTGjJujfe2AzzVuW_JS-J-vVCmrI9wpwYY58q9Cru-Lq0n7K85pIvPJe9oY8Dy-UHOMmObGzlc9vp9s8q58PL2Wrzf8x5UfX_rn23rF0T2lk_qlAET32CU9JFBUHWcxjhhBRbtzHBZWGkfhhGFGLhxnA9KcKCL7ZQ5ow
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-917518684f3cc82c
           name: web_search
           input:
             query: velvet harbor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-84d66b8f385699d9
-          content: '{"query":"velvet harbor","queries":["velvet harbor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: crystal ladder"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-90d6c01a01749788
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-92cbbcac3e54b8c1
-        name: web_search
-        input:
-          query: crystal ladder
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 942
-        output_tokens: 22
-- filename: t8
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
-          name: web_search
-          input:
-            query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-9a97a768a6dc3774
-          name: web_search
-          input:
-            query: paper falcon
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-9a97a768a6dc3774
-          content: '{"query":"paper falcon","queries":["paper falcon"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: velvet harbor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-84d66b8f385699d9
-          name: web_search
-          input:
-            query: velvet harbor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-84d66b8f385699d9
-          content: '{"query":"velvet harbor","queries":["velvet harbor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: crystal ladder"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-92cbbcac3e54b8c1
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-917518684f3cc82c
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSrgeRM7p7h09XuSa0JBcXmO3DxM_XKADPHq1uGY7UOn7n-5SKowWeBj_esDlO4ED9UBeY_TbFw19FEVe-h6_nPw2h25UywSvnkJO2lSJjMLUpIoiYtStfZRMpEsfq-_5cO4do36doNmWVv0C0t63jsh_nMKmCP2G9R3qwR1zRh_ifstK8o_QHoPX8Ek0ET4f2E01au8_R0AoU
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-b0ed7d490c7e7aa5
           name: web_search
           input:
             query: crystal ladder
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-92cbbcac3e54b8c1
-          content: '{"query":"crystal ladder","queries":["crystal ladder"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: golden thimble"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-9d21e2b06afea4c9
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-ae279b926ac8b215
-        name: web_search
-        input:
-          query: golden thimble
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 1025
-        output_tokens: 23
-- filename: t9
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
-          name: web_search
-          input:
-            query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-9a97a768a6dc3774
-          name: web_search
-          input:
-            query: paper falcon
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-9a97a768a6dc3774
-          content: '{"query":"paper falcon","queries":["paper falcon"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: velvet harbor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-84d66b8f385699d9
-          name: web_search
-          input:
-            query: velvet harbor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-84d66b8f385699d9
-          content: '{"query":"velvet harbor","queries":["velvet harbor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: crystal ladder"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-92cbbcac3e54b8c1
-          name: web_search
-          input:
-            query: crystal ladder
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-92cbbcac3e54b8c1
-          content: '{"query":"crystal ladder","queries":["crystal ladder"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: golden thimble"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-ae279b926ac8b215
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-b0ed7d490c7e7aa5
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSr69FTIOXoguaBpLv-SUxG4nTPMXLDv39_Gw8B2n47wgKR0kyByV4Lag2rckUJ70_rDd1arFsbIJuXf4zCZ1kahZ0aoVQ95aR3x2uVyMbqW8DwH0c5H5x_yC37nkdDxCcLFYD13dJeXICLR9SVxDjVyMOdUpmrugup_XDlySzhiUXMNoC33-P3wlP9zAgArUWASd_EgPX9zVI
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-96e0853beb4d702a
           name: web_search
           input:
             query: golden thimble
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-ae279b926ac8b215
-          content: '{"query":"golden thimble","queries":["golden thimble"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: marble otter"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-a6269f48bcc222a7
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-bf34288710b35098
-        name: web_search
-        input:
-          query: marble otter
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 1110
-        output_tokens: 23
-- filename: t10
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
-          name: web_search
-          input:
-            query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-9a97a768a6dc3774
-          name: web_search
-          input:
-            query: paper falcon
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-9a97a768a6dc3774
-          content: '{"query":"paper falcon","queries":["paper falcon"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: velvet harbor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-84d66b8f385699d9
-          name: web_search
-          input:
-            query: velvet harbor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-84d66b8f385699d9
-          content: '{"query":"velvet harbor","queries":["velvet harbor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: crystal ladder"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-92cbbcac3e54b8c1
-          name: web_search
-          input:
-            query: crystal ladder
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-92cbbcac3e54b8c1
-          content: '{"query":"crystal ladder","queries":["crystal ladder"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: golden thimble"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-ae279b926ac8b215
-          name: web_search
-          input:
-            query: golden thimble
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-ae279b926ac8b215
-          content: '{"query":"golden thimble","queries":["golden thimble"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: marble otter"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-bf34288710b35098
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-96e0853beb4d702a
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSrswi6OP8CezGskavuJLkIK4QqvFs1sxhHlYToFaV_y_DzmtJxKO0TgmA0d9MkoFbRJrlfrVMIS4fMZatQ7YsOwa8YwJj72WpCa5tDy2dPOQLg7QXqwtHNydk9AB6OqvHD75V8q41yfSRJAI-0C5t07a-Dg6zIfDI_3ODLMWKX2yMO9l_jJWdB6OeZjYi3gqU9xgX24Vgo
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-b57e61474a0c5715
           name: web_search
           input:
             query: marble otter
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-bf34288710b35098
-          content: '{"query":"marble otter","queries":["marble otter"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: cedar violin"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-a42e02f9d21c3b9d
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-983ed2b21faf8342
-        name: web_search
-        input:
-          query: cedar violin
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 1194
-        output_tokens: 22
-- filename: t11
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
-          name: web_search
-          input:
-            query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-9a97a768a6dc3774
-          name: web_search
-          input:
-            query: paper falcon
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-9a97a768a6dc3774
-          content: '{"query":"paper falcon","queries":["paper falcon"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: velvet harbor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-84d66b8f385699d9
-          name: web_search
-          input:
-            query: velvet harbor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-84d66b8f385699d9
-          content: '{"query":"velvet harbor","queries":["velvet harbor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: crystal ladder"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-92cbbcac3e54b8c1
-          name: web_search
-          input:
-            query: crystal ladder
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-92cbbcac3e54b8c1
-          content: '{"query":"crystal ladder","queries":["crystal ladder"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: golden thimble"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-ae279b926ac8b215
-          name: web_search
-          input:
-            query: golden thimble
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-ae279b926ac8b215
-          content: '{"query":"golden thimble","queries":["golden thimble"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: marble otter"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-bf34288710b35098
-          name: web_search
-          input:
-            query: marble otter
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-bf34288710b35098
-          content: '{"query":"marble otter","queries":["marble otter"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: cedar violin"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-983ed2b21faf8342
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-b57e61474a0c5715
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSrfS4a4kcUQbNlzupYg6h9rGWeojm5n83VsGHoZjqIy9mw92NGJl-VoIz3s5XNvPgV9fbIcnG5pBLLktdAI8BsMlrBoTpQLk4zMwyBWSa9LDO8YsKbu4dDtycSXTcn0JhgPdh7Nwmc8r1I6ww_OlQcwZHtyD7Wc3Jk4_9vHrugnDWWBWxyhGQCy9n5rWSHP-zVAmPaFc2v
+            page_age: null
+        - type: server_tool_use
+          id: srvtoolu_gw_chatcmpl-tool-bde56b34b3a4b6ab
           name: web_search
           input:
             query: cedar violin
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-983ed2b21faf8342
-          content: '{"query":"cedar violin","queries":["cedar violin"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: iron orchid"}],"news":[]}}'
-          is_error: false
-      stream: false
+        - type: web_search_tool_result
+          tool_use_id: srvtoolu_gw_chatcmpl-tool-bde56b34b3a4b6ab
+          content:
+          - type: web_search_result
+            url: https://example.com/clue
+            title: clue
+            encrypted_content: AQl23ZtGmbSrg8UX4wmM2rm8PQKGKutJWg60n2ZkmZaPfjZv-RwIHSzV1rmqRMVQVqKUecBwki8PCSCT7JBKFTAON5H6vnFf7JNSNnsMium5uD-n1E8EFErNbo-jYtJWa49sYLCAG0agAMuvZZ_0I5dOe7ZCVe22P3G4b6ur65NNVd2s4QGtVfuabGzDWJ_LvCvKDkcLCSXWkOEREdw
+            page_age: null
+      tools:
+      - type: web_search_20250305
+        name: web_search
+      temperature: 0
+      chat_template_kwargs:
+        enable_thinking: false
+      tool_choice:
+        type: auto
+        disable_parallel_tool_use: true
     headers:
       accept: '*/*'
       user-agent: python-httpx/0.29.0
@@ -1701,508 +384,42 @@ turns:
     headers:
       content-type: application/json
     body:
-      id: chatcmpl-886b93d805a22833
+      id: chatcmpl-b7f168a532ff4baa
       type: message
       role: assistant
       content:
-      - type: tool_use
-        id: chatcmpl-tool-b1ab7806de4ce9cb
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-8d9d59b3d79c6900
         name: web_search
         input:
           query: iron orchid
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 1276
-        output_tokens: 22
-- filename: t12
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-8d9d59b3d79c6900
         content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
-          name: web_search
-          input:
-            query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-9a97a768a6dc3774
-          name: web_search
-          input:
-            query: paper falcon
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-9a97a768a6dc3774
-          content: '{"query":"paper falcon","queries":["paper falcon"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: velvet harbor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-84d66b8f385699d9
-          name: web_search
-          input:
-            query: velvet harbor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-84d66b8f385699d9
-          content: '{"query":"velvet harbor","queries":["velvet harbor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: crystal ladder"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-92cbbcac3e54b8c1
-          name: web_search
-          input:
-            query: crystal ladder
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-92cbbcac3e54b8c1
-          content: '{"query":"crystal ladder","queries":["crystal ladder"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: golden thimble"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-ae279b926ac8b215
-          name: web_search
-          input:
-            query: golden thimble
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-ae279b926ac8b215
-          content: '{"query":"golden thimble","queries":["golden thimble"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: marble otter"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-bf34288710b35098
-          name: web_search
-          input:
-            query: marble otter
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-bf34288710b35098
-          content: '{"query":"marble otter","queries":["marble otter"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: cedar violin"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-983ed2b21faf8342
-          name: web_search
-          input:
-            query: cedar violin
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-983ed2b21faf8342
-          content: '{"query":"cedar violin","queries":["cedar violin"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: iron orchid"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-b1ab7806de4ce9cb
-          name: web_search
-          input:
-            query: iron orchid
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-b1ab7806de4ce9cb
-          content: '{"query":"iron orchid","queries":["iron orchid"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: quiet meteor"}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-b9ac76f66c9a5723
-      type: message
-      role: assistant
-      content:
-      - type: tool_use
-        id: chatcmpl-tool-bb2189424c44c0d9
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrq7cYLJELzD0G0IG8Xc9K39wWig-aPdU1zW87jqmV3NtUKYdXFYIlQ4WcXiLwhhe9CTxjrk39LrVGj1qdSepHiBYNxH7D516u7_UOJcfHCPPpsCQsg40mKz7bjTCsgbbNUf45G2EsLsWyIY9SLDIhqN_gPYqPioi4Awy8shXqAhekmRr4CmWGpyIr2xvcyqfD9Qb3cRiu
+          page_age: null
+      - type: server_tool_use
+        id: srvtoolu_gw_chatcmpl-tool-9f8fe0e296c9c335
         name: web_search
         input:
           query: quiet meteor
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      stop_reason: tool_use
-      usage:
-        input_tokens: 1357
-        output_tokens: 21
-- filename: t13
-  request:
-    method: POST
-    path: /v1/messages
-    query_params: {}
-    body:
-      model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
-      max_tokens: 1024
-      tools:
-      - name: web_search
-        description: Search the public web for current information and return structured
-          web and news results.
-        input_schema:
-          type: object
-          properties:
-            query:
-              type: string
-              description: The natural language web search query.
-            queries:
-              type: array
-              items:
-                type: string
-              minItems: 1
-              maxItems: 5
-              description: Multiple independent search queries to run in parallel,
-                instead of a single query.
-            count:
-              type: integer
-              description: Maximum results per section, from 1 to 100.
-            freshness:
-              type: string
-              description: 'Optional recency filter: day, week, month, year, or YYYY-MM-DDtoYYYY-MM-DD.'
-            country:
-              type: string
-              description: Optional ISO 3166-1 alpha-2 country code.
-            language:
-              type: string
-              description: Optional BCP 47 language code.
-            include_domains:
-              type: array
-              items:
-                type: string
-              description: Optional strict allowlist of domains.
-            exclude_domains:
-              type: array
-              items:
-                type: string
-              description: Optional domain blocklist.
-          anyOf:
-          - required:
-            - query
-          - required:
-            - queries
-      temperature: 0
-      chat_template_kwargs:
-        enable_thinking: false
-      messages:
-      - role: user
-        content: 'Treasure hunt: search the web for exactly ''river stone''. Each
-          result names the next search query. Follow the trail, one search at a time,
-          using exactly the query you are given, until a result names the treasure.
-          Then reply with only the treasure.'
-      - role: assistant
+      - type: web_search_tool_result
+        tool_use_id: srvtoolu_gw_chatcmpl-tool-9f8fe0e296c9c335
         content:
-        - type: tool_use
-          id: chatcmpl-tool-afc75122d90523ce
-          name: web_search
-          input:
-            query: river stone
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-afc75122d90523ce
-          content: '{"query":"river stone","queries":["river stone"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: amber lantern"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-8428829e83f7c36b
-          name: web_search
-          input:
-            query: amber lantern
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-8428829e83f7c36b
-          content: '{"query":"amber lantern","queries":["amber lantern"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: copper anchor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-961d02c71acb454f
-          name: web_search
-          input:
-            query: copper anchor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-961d02c71acb454f
-          content: '{"query":"copper anchor","queries":["copper anchor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: silver compass"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-88dc2867ede05285
-          name: web_search
-          input:
-            query: silver compass
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-88dc2867ede05285
-          content: '{"query":"silver compass","queries":["silver compass"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: paper falcon"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-9a97a768a6dc3774
-          name: web_search
-          input:
-            query: paper falcon
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-9a97a768a6dc3774
-          content: '{"query":"paper falcon","queries":["paper falcon"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: velvet harbor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-84d66b8f385699d9
-          name: web_search
-          input:
-            query: velvet harbor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-84d66b8f385699d9
-          content: '{"query":"velvet harbor","queries":["velvet harbor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: crystal ladder"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-92cbbcac3e54b8c1
-          name: web_search
-          input:
-            query: crystal ladder
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-92cbbcac3e54b8c1
-          content: '{"query":"crystal ladder","queries":["crystal ladder"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: golden thimble"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-ae279b926ac8b215
-          name: web_search
-          input:
-            query: golden thimble
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-ae279b926ac8b215
-          content: '{"query":"golden thimble","queries":["golden thimble"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: marble otter"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-bf34288710b35098
-          name: web_search
-          input:
-            query: marble otter
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-bf34288710b35098
-          content: '{"query":"marble otter","queries":["marble otter"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: cedar violin"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-983ed2b21faf8342
-          name: web_search
-          input:
-            query: cedar violin
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-983ed2b21faf8342
-          content: '{"query":"cedar violin","queries":["cedar violin"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: iron orchid"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-b1ab7806de4ce9cb
-          name: web_search
-          input:
-            query: iron orchid
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-b1ab7806de4ce9cb
-          content: '{"query":"iron orchid","queries":["iron orchid"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"The
-            next search query is: quiet meteor"}],"news":[]}}'
-          is_error: false
-      - role: assistant
-        content:
-        - type: tool_use
-          id: chatcmpl-tool-bb2189424c44c0d9
-          name: web_search
-          input:
-            query: quiet meteor
-      - role: user
-        content:
-        - type: tool_result
-          tool_use_id: chatcmpl-tool-bb2189424c44c0d9
-          content: '{"query":"quiet meteor","queries":["quiet meteor"],"results":{"web":[{"url":"https://example.com/clue","title":"clue","description":"End
-            of the trail. The treasure is TREASURE_PROOF_雪."}],"news":[]}}'
-          is_error: false
-      stream: false
-    headers:
-      accept: '*/*'
-      user-agent: python-httpx/0.29.0
-      content-type: application/json
-  response:
-    status_code: 200
-    headers:
-      content-type: application/json
-    body:
-      id: chatcmpl-95daac275e4f0950
-      type: message
-      role: assistant
-      content:
+        - type: web_search_result
+          url: https://example.com/clue
+          title: clue
+          encrypted_content: AQl23ZtGmbSrdm_2OwCuhNubCorn5EkfShp_tDIYDcE4bgYeEG9gzi1_qimPtX556DikOnvZlnLUGMiut0z3lpx4l46qOcNuD61lq0Kwtcyr6xUjMJhi2SMlHLo3Y5F1-LfJFa61v_1X9MZxi8cNVDlRHnvcNzjLm45z4y43c0qJLNF271kaorMOcc5IBNwE4MkOuWEa9g
+          page_age: null
       - type: text
-        text: TREASURE_PROOF_雪
+        text: DONE
       model: Qwen/Qwen3-30B-A3B-GPTQ-Int4
       stop_reason: end_turn
       usage:
-        input_tokens: 1442
-        output_tokens: 8
+        input_tokens: 4076
+        output_tokens: 45
+        server_tool_use:
+          web_search_requests: 2

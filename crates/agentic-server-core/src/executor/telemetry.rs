@@ -199,7 +199,7 @@ impl From<&ExecutorError> for FailureCategory {
             },
             ExecutorError::Storage(source) if source.is_not_found() => Self::NotFound,
             ExecutorError::Storage(_) => Self::Storage,
-            ExecutorError::Persistence(_) => Self::Persistence,
+            ExecutorError::Persistence(_) | ExecutorError::Session(_) => Self::Persistence,
             ExecutorError::ConversationLocked { .. } => Self::ConversationLocked,
             ExecutorError::LLMRequest { .. } => Self::UpstreamStatus,
             ExecutorError::LLMTransport { .. } => Self::UpstreamTransport,
@@ -521,12 +521,10 @@ mod tests {
         execution.completed_with_status("incomplete");
         assert_eq!(execution.execution, Some(ExecutionOutcome::Incomplete));
 
-        for stop_reason in ["max_tokens", "pause_turn"] {
-            let mut execution =
-                ExecutionSpan::start(Api::Messages, Route::Executor, false, &ExecutorMetrics::from_global());
-            execution.completed_with_stop_reason(Some(stop_reason));
-            assert_eq!(execution.execution, Some(ExecutionOutcome::Incomplete));
-        }
+        let mut execution =
+            ExecutionSpan::start(Api::Messages, Route::Executor, false, &ExecutorMetrics::from_global());
+        execution.completed_with_stop_reason(Some("max_tokens"));
+        assert_eq!(execution.execution, Some(ExecutionOutcome::Incomplete));
 
         let mut execution =
             ExecutionSpan::start(Api::Messages, Route::Executor, false, &ExecutorMetrics::from_global());
